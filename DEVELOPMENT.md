@@ -724,6 +724,20 @@ has `dev`: `play.html#dev`, or with other hash keys `play.html#script_backend=lu
 menu, no elder after character creation, and the scripted movies count as seen at once — for
 testing (`src/init.ts noMoviesRequested`).
 
+### Map test page (`maps.html`)
+
+`maps.html` lists every map of `data/data/maps.txt`, grouped by town as the world map has them
+(`city.txt` entrances, the town names from `map.msg`) and the random-encounter maps by terrain, with a
+filter box. Each map is a link that starts the game on it without the main menu:
+`play.html#map=<map>[&elev=N][&tile=N | &pos=x,y]` (`src/init.ts directMapStart`; the older
+`play.html?<map>` still works). A new character on the map header's start, as the world map's entrance
+without its own tile; a random-encounter map loads empty (no encounter is set up). Opening a group reads
+its maps' files for their elevations: an `elev N` link lands where an exit grid of the town leads to that
+elevation, else on the header's start position there (elevator floors). The page's options add `novid`
+(on) and `dev` to the links. The list is read from the game data at run time (`src/mapsPage.ts`, through
+`assetUrl`, so an active mod's maps count). DH2 test tool, not in CE. Returning to the main menu drops
+`map=` from the URL.
+
 World map: `encounterLog()` prints one line per random-encounter roll (square, chance, roll, result;
 `encounterLog(false)` stops it), `encounterStats()` prints the counters as one line of JSON to copy
 (world map fps, walking seconds, travel px/s, game hours per walking second, rolls, skipped rolls,

@@ -28,10 +28,16 @@ export function returnToMainMenu(): void {
         /* private mode: the movies play */
     }
     // without the query string: play.html?<map> (and ?crawl=) would start that map again
-    // instead of the menu (init.ts reads the query first); the #hash options stay. With no
-    // query, a reload: a URL that only keeps its #hash would not load the page again.
-    if (location.search) {
-        location.replace(location.pathname + location.hash)
+    // instead of the menu (init.ts reads the query first); the #hash options stay, except
+    // #map= and its elev / tile / pos (init.ts directMapStart, the same). With neither, a
+    // reload: a URL that only keeps its #hash would not load the page again.
+    const hash = location.hash.replace(/^#/, '')
+    const kept = hash
+        .split('&')
+        .filter((p) => !/^(map|elev|tile|pos)=/.test(p))
+        .join('&')
+    if (location.search || kept !== hash) {
+        location.replace(location.pathname + (kept ? '#' + kept : ''))
     } else {
         location.reload()
     }

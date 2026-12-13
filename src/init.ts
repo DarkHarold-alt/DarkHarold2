@@ -49,6 +49,8 @@ import { takeMainMenuReturn } from './mainMenuReturn.js'
 import { hideSplash, waitForSplashClick } from './splash.js'
 import { sfallIniGetString } from './sfallIni.js'
 import { isDh1, startMapName } from './gameProfile.js'
+import { Point } from './geometry.js'
+import { fromTileNum } from './tile.js'
 
 // sfall ddraw.ini [Misc] SkipOpeningMovies (0 / 1 / 2), else Config.ui.skipOpeningMovies
 /** play.html#novid (or #...&novid, e.g. #dev&novid): no movies at all — the opening logos,
@@ -69,10 +71,41 @@ import * as Worldmap from './worldmap.js'
 import { initAutomapTracking } from './automapData.js'
 import { requestGlobalScriptsStart } from './sfallGlobalScripts.js'
 
-/** The map initGame loads first: ?<map> (not with ?crawl=), else artemple behind the menu. */
-export function initialMapName(): string {
+/** A map to start on without the main menu (DH2 test start, not CE): play.html?<map> (not with
+ *  ?crawl=), or play.html#map=<map>[&elev=N][&tile=N | &pos=x,y] (maps.html links to it; the
+ *  other #flags such as dev or novid combine with it). Without elev / tile the map header's
+ *  start, as a world-map entrance without its own tile (CE map.cc mapLoad). */
+export interface DirectMapStart {
+    name: string
+    elevation?: number
+    position?: Point
+}
+
+export function directMapStart(): DirectMapStart | null {
+    const hash = new URLSearchParams(location.hash.slice(1))
+    const name = hash.get('map')
+    if (name && /^[\w.-]+$/.test(name)) {
+        const start: DirectMapStart = { name: name.toLowerCase() }
+        const elev = parseInt(hash.get('elev') ?? '', 10)
+        if (elev >= 0 && elev <= 2) {
+            start.elevation = elev
+        }
+        const tile = parseInt(hash.get('tile') ?? '', 10)
+        const pos = /^(\d+),(\d+)$/.exec(hash.get('pos') ?? '')
+        if (tile >= 0 && tile < 40000) {
+            start.position = fromTileNum(tile)
+        } else if (pos) {
+            start.position = { x: parseInt(pos[1], 10), y: parseInt(pos[2], 10) }
+        }
+        return start
+    }
     const qs = new URLSearchParams(location.search)
-    return !qs.get('crawl') && location.search ? location.search.slice(1) : startMapName()
+    return !qs.get('crawl') && location.search ? { name: location.search.slice(1) } : null
+}
+
+/** The map initGame loads first: the direct start's (directMapStart), else the game's start map behind the menu. */
+export function initialMapName(): string {
+    return directMapStart()?.name ?? startMapName()
 }
 
 export function initGame() {
@@ -93,7 +126,7 @@ export function initGame() {
 
     const _qs = new URLSearchParams(location.search)
     const crawlParam = _qs.get('crawl')
-    const mapFromQuery = !crawlParam && location.search ? location.search.slice(1) : null
+    const directStart = directMapStart()
 
     if (Config.engine.doCombat === true) {
         CriticalEffects.loadTable()
@@ -174,10 +207,12 @@ export function initGame() {
         showCharacterSelector()
     })
 
-    if (mapFromQuery !== null) {
-        // Debug: map specified in URL query → skip main menu and load directly.
+    if (directStart !== null) {
+        // Debug: ?<map> or #map=<map> → skip the main menu and load it directly, with the
+        // starting character (Player) and the global scripts as a NEW GAME has them
         hideSplash()
-        world.gMap.loadMap(mapFromQuery)
+        requestGlobalScriptsStart()
+        world.gMap.loadMap(directStart.name, directStart.position, directStart.elevation)
     } else {
         // Default startup: load the starting map in the background (the main menu
         // overlay covers the canvas so the player never sees it during menu).
