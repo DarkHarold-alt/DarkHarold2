@@ -16,6 +16,7 @@ limitations under the License.
 
 import { pathfinderFindPathPoints } from './pathfinder.js'
 import { Config } from '../config.js'
+import { engineFixes } from '../engineFixes.js'
 import { getCurrentMapInfo, mapIndexOf } from '../data.js'
 import * as Events from '../events.js'
 import {
@@ -403,6 +404,17 @@ export class GameMap {
             if (member.type !== 'critter' || GameMap.isHiddenObj(member)) {
                 continue
             }
+            // [dh2] engine_fixes=sfall (sfall BugFixes.cpp partyMemberSyncPosition_hack,
+            // wiki/rp_fixes.md 2.1), CE placement only: a multihex member is put behind (then in
+            // front of) the dude where it fits; placed, it doesn't count for the next member's slot
+            if (
+                Config.ui.partyPlacement !== 'near' &&
+                engineFixes() &&
+                ((member.flags ?? 0) & 0x800) !== 0 && // OBJECT_MULTIHEX
+                this.multiHexPartyPlacement(dude, member)
+            ) {
+                continue
+            }
             const rotation = n % 2 !== 0 ? clockwise : counterClockwise
             const tile = hexInDirectionDistance(dude.position, rotation, Math.trunc(distance / 2))
             member.position =
@@ -501,6 +513,36 @@ export class GameMap {
             }
         }
         return null
+    }
+
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp partyMemberSyncPosition_hack): a multihex
+    // member's tile — 2 to 7 hexes straight behind the dude, then straight ahead of him — the
+    // first one he can reach (CE wmEvalTileNumForPlacement) whose six neighbours are free too.
+    // Returns false (CE's placement then) when none is found.
+    private multiHexPartyPlacement(dude: Obj, member: Obj): boolean {
+        const elevation = dude.elevation
+        const facing = dude.orientation ?? 0
+        const directions = [(facing + 3) % 6, facing]
+        for (const dir of directions) {
+            for (let distance = 2; distance < 8; distance++) {
+                const p = hexInDirectionDistance(dude.position, dir, distance)
+                if (this.blockingObjectAt(toTileNum(p), elevation, 0, dude) !== null) {
+                    continue
+                }
+                if (this.recalcPath(dude.position, p, false, dude).length === 0) {
+                    continue
+                }
+                const roomy = hexNeighbors(p).every(
+                    (nb) => this.blockingObjectAt(toTileNum(nb), elevation, 0, member) === null,
+                )
+                if (roomy) {
+                    member.position = p
+                    dbg('object', 'placed multihex %o @ %o', member, p)
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private attemptPartyPlacement(dude: Obj, tile: Point): Point {

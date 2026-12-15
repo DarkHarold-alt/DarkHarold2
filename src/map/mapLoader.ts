@@ -21,10 +21,11 @@ limitations under the License.
 import { notifyMapReady } from '../actionLog.js'
 import { ensureCycleMask } from '../images.js'
 import { Config } from '../config.js'
+import { engineFixes } from '../engineFixes.js'
 import { getMapInfoById, lookupMapName, mapDeadBodiesAge, mapIndexOf } from '../data.js'
 import { itemDropAll } from '../critter.js'
 import * as Events from '../events.js'
-import { Point } from '../geometry.js'
+import { hexInDirectionDistance, Point } from '../geometry.js'
 import globalState from '../globalState.js'
 import { world } from '../state/world.js'
 import { assets } from '../state/assets.js'
@@ -45,7 +46,7 @@ import { randomBetween } from '../random.js'
 import { centerCamera } from '../renderer.js'
 import { setMapScrollLimits } from '../render/camera.js'
 import * as Scripting from '../scripting.js'
-import { fromTileNum } from '../tile.js'
+import { fromTileNum, toTileNum } from '../tile.js'
 import { getFileJSON } from '../util.js'
 import { showAlert } from '../uiDialog.js'
 import { GameMap } from './GameMap.js'
@@ -73,6 +74,32 @@ function placeOnLevel(gMap: GameMap, obj: Obj, at: Obj): void {
     }
 }
 
+// [dh2] engine_fixes=sfall (sfall BugFixes.cpp map_check_state_hook / GetFreeTilePlacement,
+// wiki/rp_fixes.md 2.1): the transition's tile when nothing (but the dude) blocks it, else a
+// walk away from it — one hex at a time, turning a direction each step, five steps, then each
+// step one hex longer — to the first free tile; the transition's tile again when that walk
+// reaches 5 hexes per step without one. CE puts the dude on the tile whatever stands there.
+function freeEntrancePosition(gMap: GameMap, start: Point, rotation: number): Point {
+    const elevation = gMap.currentElevation
+    const dude = world.player
+    let check = start
+    let rot = ((rotation % 6) + 6) % 6
+    let count = 0
+    let dist = 1
+    while (gMap.blockingObjectAt(toTileNum(check), elevation, 0, dude) !== null) {
+        check = hexInDirectionDistance(check, rot, dist)
+        count++
+        if (count > 5) {
+            dist++
+            if (dist > 5) {
+                return start
+            }
+        }
+        rot = (rot + 1) % 6
+    }
+    return check
+}
+
 // CE map.cc mapLoadSaved: a revisited map unjams its locks after a day and ages its
 // critters (_map_age_dead_critters).
 export function mapLoadSavedAging(gMap: GameMap): void {
@@ -94,7 +121,11 @@ export function mapLoadSavedAging(gMap: GameMap): void {
 // art's last is refused by objectSetFrame and stays 0). (CE's second
 // aging step, > 14 days, can never be reached — the > 6 days test comes first.)
 function mapAgeDeadCritters(gMap: GameMap, now: number): void {
-    if (!gMap.name || !mapDeadBodiesAge(gMap.name)) {
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp map_age_dead_critters_hack, wiki/rp_fixes.md
+    // 2.1): the living critters stop fleeing and heal on every map; dead_bodies_age=No only
+    // keeps the corpses from rotting away. CE skips the whole step on such a map.
+    const bodiesAge = !!gMap.name && mapDeadBodiesAge(gMap.name)
+    if (!bodiesAge && !(engineFixes() && gMap.name)) {
         return
     }
     const hours = Math.trunc((now - gMap.lastVisitTime) / TICKS_PER_HOUR)
@@ -125,7 +156,7 @@ function mapAgeDeadCritters(gMap: GameMap, now: number): void {
             c.stats.setBase('HP', Math.min(maxHp, hp + 14 * Math.trunc(hours / 3)))
         }
     }
-    if (hours <= 6 * 24) {
+    if (hours <= 6 * 24 || !bodiesAge) {
         return
     }
     // objectFindFirst order: by tile, then elevation (each pile's frame is a random draw, AG40)
@@ -632,8 +663,11 @@ GameMap.prototype.loadMapByID = function (
                       ) {
                           this.changeElevation(startingElevation, false)
                       }
-                      if (player.position.x !== startingPosition.x || player.position.y !== startingPosition.y) {
-                          player.position = { ...startingPosition }
+                      const target = engineFixes()
+                          ? freeEntrancePosition(this, startingPosition, startingOrientation ?? player.orientation)
+                          : startingPosition
+                      if (player.position.x !== target.x || player.position.y !== target.y) {
+                          player.position = { ...target }
                           zsortObject(player) // draw order at the new tile (CA65)
                       }
                       if (startingOrientation !== undefined) {

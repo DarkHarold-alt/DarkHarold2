@@ -61,6 +61,7 @@ import {
 } from './uiBarter/screen.js'
 import * as Scripting from './scripting.js'
 import { getMessage } from './util.js'
+import { engineFixes } from './engineFixes.js'
 import { aiAttemptWeaponReload } from './combat/Combat.js'
 import { assetUrl } from './modAssets.js'
 
@@ -148,7 +149,12 @@ export function uiCompanionTrade(companion: Critter): void {
         const playerCarry = player!.getStat('Carry')
         const playerCurrentWeight = totalWeight(workingPlayerInventory)
         const playerWeightAvailable = playerCarry - playerCurrentWeight
-        if (totalWeight(companionBarterTable) > playerWeightAvailable) {
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp barter_attempt_transaction_hook_weight,
+        // wiki/rp_fixes.md 2.1): a table that weighs nothing always fits, so an overloaded side can
+        // still give items away; CE compares 0 with a negative capacity and refuses
+        const fixes = engineFixes()
+        const companionTableWeight = totalWeight(companionBarterTable)
+        if (!(fixes && companionTableWeight === 0) && companionTableWeight > playerWeightAvailable) {
             // CE ref: inventory.cc:4710-4718 — message 31 "Sorry, you cannot
             // carry that much.", rendered via gameDialogRenderSupplementaryMessage
             // into the dialogue reply window (DH2: #dialogueBoxReply, which
@@ -160,7 +166,8 @@ export function uiCompanionTrade(companion: Critter): void {
         const companionCarry = companion.getStat('Carry')
         const companionCurrentWeight = totalWeight(workingCompanionInventory)
         const companionWeightAvailable = companionCarry - companionCurrentWeight
-        if (totalWeight(playerBarterTable) > companionWeightAvailable) {
+        const playerTableWeight = totalWeight(playerBarterTable)
+        if (!(fixes && playerTableWeight === 0) && playerTableWeight > companionWeightAvailable) {
             // CE ref: inventory.cc:4720-4728 — message 32 "Sorry, that's too
             // much to carry." (gGameDialogSpeakerIsPartyMember branch).
             uiSetSupplementaryMessage(getMessage('inventry', 32) ?? "Sorry, that's too much to carry.")

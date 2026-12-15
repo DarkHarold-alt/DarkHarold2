@@ -14,6 +14,7 @@ import { ammoGetQuantity, ammoUseTopBox, findReloadAmmo, weaponReload } from '..
 import { critterArtShouldRun } from '../pro.js'
 import { critterSetWhoHitMe } from './whoHitMe.js'
 import { dbg, eventLogPush } from '../logger.js'
+import { engineFixes } from '../engineFixes.js'
 import { getMessage } from '../util.js'
 import { world } from '../state/world.js'
 import { services } from '../state/services.js'
@@ -756,8 +757,20 @@ export const combatAiActionMethods = {
         // neighbours, so no path reaches its tile; the walk goes to the nearest neighbour
         // instead and stops a step short of it, two hexes out (the wild dogs of Modoc's
         // pasture never got to the brahmin — known_bugs CA136)
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp MultiHexCombatRunFix / MultiHexCombatMoveFix,
+        // wiki/rp_fixes.md 2.1): a tile retargeted away from friendly fire is walked to even when
+        // the target is multihex (CE: always toward the multihex target itself).
+        const sfall = engineFixes()
+        const targetMultihex = (((target.flags ?? 0) >>> 0) & 0x800) !== 0
+        let retargeted: Point | null = null
+        if (sfall && targetMultihex) {
+            const t = this.retargetTileFromFriendlyFire(obj, target, target.position)
+            if (t.x !== target.position.x || t.y !== target.position.y) {
+                retargeted = t
+            }
+        }
         let multihexTile: Point | null = null
-        if ((((target.flags ?? 0) >>> 0) & 0x800) !== 0) {
+        if (targetMultihex && !retargeted) {
             let best = Infinity
             for (let d = 0; d < 6; d++) {
                 const n = hexInDirection(target.position, d)
@@ -771,7 +784,7 @@ export const combatAiActionMethods = {
         // No path to the target's tile: the first critter in the way (_obj_ai_blocking_at's
         // _moveBlockObj) becomes the one to move to
         let goal: Critter = target
-        if (!multihexTile && gMap.recalcPath(obj.position, target.position, false, obj).length === 0) {
+        if (!multihexTile && !retargeted && gMap.recalcPath(obj.position, target.position, false, obj).length === 0) {
             const around = pathfinderFindPathPoints(obj, obj.position, target.position, false, 'ai')
             for (const [x, y] of around.slice(1)) {
                 const c = gMap
@@ -795,13 +808,21 @@ export const combatAiActionMethods = {
         const tile =
             goal !== target
                 ? goal.position
-                : (multihexTile ?? this.retargetTileFromFriendlyFire(obj, target, target.position))
+                : (retargeted ?? multihexTile ?? this.retargetTileFromFriendlyFire(obj, target, target.position))
         // animationRegisterMoveToTile: onto the tile, a step short when it is occupied
-        const path = gMap.recalcPath(obj.position, tile, false, obj)
+        let path = gMap.recalcPath(obj.position, tile, false, obj)
         if (path.length === 0) {
             return false
         }
-        if (gMap.blockingObjectAt(toTileNum(tile), elevation, 0, obj) !== null) {
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp MultiHexCombatRunFix / MultiHexCombatMoveFix,
+        // wiki/rp_fixes.md 2.1): a multihex critter closing in on its target's own tile moves to
+        // the target as an object — it stops where its body is next to it instead of on top of it.
+        const selfMultihex = (((obj.flags ?? 0) >>> 0) & 0x800) !== 0
+        const toObject = sfall && selfMultihex && tile.x === goal.position.x && tile.y === goal.position.y
+        const reach = toObject ? path.findIndex(([x, y]) => objectDistance(obj, { x, y }, goal) <= 1) : -1
+        if (reach !== -1) {
+            path = path.slice(0, reach + 1)
+        } else if (gMap.blockingObjectAt(toTileNum(tile), elevation, 0, obj) !== null) {
             path.pop()
         }
         if (path.length < 2) {
@@ -909,9 +930,19 @@ export const combatAiActionMethods = {
             }
         }
         const gMap = world.gMap!
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp MultiHexRetargetTileFix, wiki/rp_fixes.md 2.1):
+        // the source itself doesn't block a candidate tile, and a multihex source also needs the
+        // tile's six neighbours free of anything else (CE: the centre hex only).
+        const sfall = engineFixes()
+        const multihex = sfall && (((source.flags ?? 0) >>> 0) & 0x800) !== 0
+        const blocked = (p: Point): boolean =>
+            gMap.blockingObjectAt(toTileNum(p), source.elevation, 0, sfall ? source : null) !== null
         let best: Point | null = null
         for (const c of candidates) {
-            if (gMap.blockingObjectAt(toTileNum(c), source.elevation, 0, null)) {
+            if (blocked(c)) {
+                continue
+            }
+            if (multihex && [0, 1, 2, 3, 4, 5].some((d) => blocked(hexInDirection(c, d)))) {
                 continue
             }
             if (!best || hexDistance(tile, c) < hexDistance(tile, best)) {

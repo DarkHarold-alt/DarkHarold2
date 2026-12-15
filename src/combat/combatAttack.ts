@@ -383,6 +383,11 @@ export const combatAttackMethods = {
         if (hit) {
             a.defenderDamage = d.damage
             a.defenderKnockback = d.knockback
+            // [dh2] engine_fixes=sfall (sfall BugFixes.cpp compute_damage_hack, wiki/rp_fixes.md 2.1):
+            // an instant-death critical whose damage came to 0 or less still deals 1.
+            if (engineFixes() && (a.defenderFlags & DAM_DEAD) !== 0 && a.defenderDamage <= 0) {
+                a.defenderDamage = 1
+            }
         } else {
             a.attackerDamage = d.damage
         }
