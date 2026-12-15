@@ -453,23 +453,26 @@ export function setupRandomEncounter(): void {
                 // (scriptsHandleRequests), after the critters' map_enter_p_proc gave them their
                 // teams — _caiTeamCombatInit pairs the two groups by team then (CA245)
                 const [a, d] = [prevCritter, critter]
-                requestScript('combat', () =>
-                    Combat.start(
-                        a,
-                        {
-                            attacker: a,
-                            defender: d,
-                            actionPointsBonus: 0,
-                            accuracyBonus: 0,
-                            damageBonus: 0,
-                            minDamage: 0,
-                            maxDamage: 500,
-                            overrideAttackResults: false,
-                            attackerResults: 0,
-                            targetResults: 0,
-                        },
-                        [d, a],
-                    ),
+                requestScript(
+                    'combat',
+                    () =>
+                        Combat.start(
+                            a,
+                            {
+                                attacker: a,
+                                defender: d,
+                                actionPointsBonus: 0,
+                                accuracyBonus: 0,
+                                damageBonus: 0,
+                                minDamage: 0,
+                                maxDamage: 500,
+                                overrideAttackResults: false,
+                                attackerResults: 0,
+                                targetResults: 0,
+                            },
+                            [d, a],
+                        ),
+                    a,
                 )
             }
         }
