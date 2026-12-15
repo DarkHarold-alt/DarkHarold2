@@ -190,6 +190,9 @@ script_backend=lua
 mods=
 ; 1 = the decompiled scripts fix a few Black Isle bugs as the sources meant (wiki/lua_scripts.md "Script fixes"), 0 = keep the original behaviour
 script_fixes=1
+; engine bug fixes: ce = CE's behaviour, sfall = also the fixes sfall makes and CE does not
+; (wiki/rp_fixes.md 2.1; mods such as the Unofficial Patch / Restoration Project expect them)
+engine_fixes=ce
 ; 1 = the Pip-Boy opens before the Vault Suit movie (sfall option), 0 = CE
 pipboy_available_at_game_start=0
 ; main menu button labels: white = DH2, ce = CE's yellow (like the menu's footer text)

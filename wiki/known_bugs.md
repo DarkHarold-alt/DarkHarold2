@@ -1150,6 +1150,23 @@ character creation → Temple of Trials (`artemple` → `arcaves`, ants and two 
 
 <!-- audited: 2026-12-08 -->
 
+## 37. sfall engine fixes beyond CE (`[dh2] engine_fixes`)
+
+The engine bug fixes the Unofficial Patch and the Restoration Project rely on are sfall's
+(`BugFixes::init`); [`rp_fixes.md`](rp_fixes.md) checks all of them against CE and DH2. The ones CE
+lacks are DH2 deviations, so they run only with `[dh2] engine_fixes=sfall` (default `ce`,
+`src/engineFixes.ts`).
+
+| ID | Description | File(s) | Reference | Sev | Status |
+|----|-------------|---------|-----------|-----|--------|
+| EF1 | **Script functions as sfall fixes them. FIXED 2026-12-15 (under `engine_fixes=sfall`)** — `critter_add_trait` adds `amount` ranks and `critter_rm_trait` removes `amount` (all when negative, none at 0); `dialogue_reaction` maps the fidget value to -1 / 0 / 1; `float_msg` BLACK and PURPLE get `_colorTable[4228]` / `[31775]` instead of grey; `tile_is_visible` tests the hex's 32×16 box against the screen; `attack_complex`'s target results apply when set, keep DAM_DEAD, and the damage limits apply only on a hit (re-checking death); `pickup_obj` / `drop_obj` / `use_obj` act as self_obj, not target_obj (CE: AG61). Not played in a mod yet. | `scripting/opcodes/{critter,dialogue,core,map,combat,inventory,objects}.ts`, `combat/combatAttack.ts`, `floatText.ts` | sfall `BugFixes.cpp` (op_critter_add_trait_hook, op_critter_rm_trait_hook, op_dialogue_reaction_hook, op_float_msg_hack, scripts_tile_is_visible_hack, combat_attack_gcsd, the pickup/drop/use_obj fix) | minor | FIXED |
+| EF2 | **The other sfall-only fixes are not in DH2 yet:** combat and AI (10), items and barter (4), world map and maps (7), other (3) — the list is `rp_fixes.md` 2.1. | — | sfall `BugFixes.cpp` | minor | open |
+| EF3 | **~55 sfall fixes not yet decided** (CE or DH2 not traced), `rp_fixes.md` 2.3. | — | — | minor | open |
+
+<!-- audited: 2026-12-15 -->
+
+---
+
 ## 29. Intentionally Deferred — Do Not Implement Unless Tasked
 
 Empty as of 2026-10-07 (branch `100percent`). Every system formerly listed here is implemented:

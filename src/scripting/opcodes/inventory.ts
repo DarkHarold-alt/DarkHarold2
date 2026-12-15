@@ -3,6 +3,7 @@
 // there; vmBridge.ts and the Lua prelude call them as before (wiki/code_quality.md Q16).
 
 import type { Script } from '../../scripting.js'
+import { engineFixes } from '../../engineFixes.js'
 import { Critter, Obj, giveNewUid } from '../../object.js'
 import { ammoSplitOff } from '../../weaponAmmo.js'
 import { arrayRemove } from '../../util.js'
@@ -250,7 +251,10 @@ export const inventoryOpcodes = {
             return
         }
         // sfall set_self: this one call runs as that object (CE opPickup)
-        const who = (this.overriddenSelf ?? this.target_obj ?? this.self_obj) as Critter
+        // [dh2] engine_fixes=sfall: the script's own object picks up, not script->target (sfall
+        // BugFixes.cpp "pickup_obj/drop_obj/use_obj" fix, wiki/rp_fixes.md 2.1)
+        const actor = engineFixes() ? this.self_obj : (this.target_obj ?? this.self_obj)
+        const who = (this.overriddenSelf ?? actor) as Critter
         this.overriddenSelf = null
         if (!who || who.type !== 'critter') {
             return
@@ -262,7 +266,8 @@ export const inventoryOpcodes = {
         if (!isGameObject(obj)) {
             return
         }
-        const who = (this.target_obj ?? this.self_obj) as Critter
+        // [dh2] engine_fixes=sfall: the script's own object drops it (as pickup_obj)
+        const who = (engineFixes() ? this.self_obj : (this.target_obj ?? this.self_obj)) as Critter
         if (!who) {
             return
         }

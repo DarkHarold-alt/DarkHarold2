@@ -49,6 +49,7 @@ import { fo1Rules } from '../rules/ruleSet.js'
 import { f1DamageThresholds } from '../rules/fo1/combat.js'
 import { critterSetWhoHitMe, noteHit } from './whoHitMe.js'
 import { dbg, eventLogPush } from '../logger.js'
+import { engineFixes } from '../engineFixes.js'
 import { drawHP, uiDrawWeapon } from '../hudRefresh.js'
 import { explosionRingWalk } from './explosion.js'
 import { world } from '../state/world.js'
@@ -660,7 +661,9 @@ export const combatAttackMethods = {
         if (a.defender !== obj) {
             obj.aiLastTarget = a.defender?.dead ? null : a.defender
         }
-        if (gcsd) {
+        if (gcsd && engineFixes()) {
+            applyGcsdSfall(a, gcsd)
+        } else if (gcsd) {
             // CE _combat_attack: the attack_complex bonuses and clamps, on every attack of the
             // first combatant's turn (_gcsd is cleared when that turn ends, beginTurn)
             a.defenderDamage += gcsd.damageBonus
@@ -1252,4 +1255,52 @@ export const combatAttackMethods = {
                 target.hasPerk('Pariah Dog'))
         )
     },
+}
+
+// [dh2] engine_fixes=sfall: attack_complex's results and damage limits as sfall applies them
+// (sfall BugFixes.cpp combat_attack_gcsd, wiki/rp_fixes.md 2.1) in place of CE _combat_attack's
+// block. The target's result flags replace the hit's (DAM_PRESERVE_FLAGS 0x80000000 adds them to
+// the hit's instead) and never clear DAM_DEAD; the bonus and the minimum apply only when the
+// attacker hit (CE: also on a miss); raising the damage re-checks for death, lowering it under the
+// target's HP clears DAM_DEAD.
+const DAM_PRESERVE_FLAGS = 0x80000000
+function applyGcsdSfall(
+    a: { defender: Critter | null; defenderDamage: number; defenderFlags: number; attackerFlags: number },
+    gcsd: {
+        damageBonus: number
+        minDamage: number
+        maxDamage: number
+        overrideAttackResults: boolean
+        targetResults: number
+    },
+): void {
+    if (gcsd.overrideAttackResults) {
+        let flags = gcsd.targetResults
+        if ((flags & DAM_PRESERVE_FLAGS) !== 0) {
+            flags = (flags & ~DAM_PRESERVE_FLAGS) | a.defenderFlags
+        } else {
+            flags |= a.defenderFlags & DAM_DEAD
+        }
+        a.defenderFlags = flags
+    }
+    if ((a.attackerFlags & DAM_HIT) === 0) {
+        return
+    }
+    const damage = a.defenderDamage
+    a.defenderDamage += gcsd.damageBonus
+    if (a.defenderDamage < gcsd.minDamage) {
+        a.defenderDamage = gcsd.minDamage
+    }
+    if (damage < a.defenderDamage && a.defender) {
+        a.defenderFlags = checkForDeath(a.defender, a.defenderDamage, a.defenderFlags)
+    }
+    if (a.defenderDamage > gcsd.maxDamage) {
+        a.defenderDamage = gcsd.maxDamage
+    }
+    if (damage > a.defenderDamage && a.defender && a.defender.type === 'critter') {
+        const hp = a.defender.getStat('HP')
+        if (hp > gcsd.maxDamage && hp <= damage) {
+            a.defenderFlags &= ~DAM_DEAD
+        }
+    }
 }
