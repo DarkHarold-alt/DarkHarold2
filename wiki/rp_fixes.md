@@ -65,7 +65,7 @@ mods' scripts were written and tested against sfall. A key written in `[dh2]` st
 | `pickup_obj` / `drop_obj` / `use_obj` act on self, not target_obj | `opPickup`, `opDrop`, `opUseObject` | `opcodes/inventory.ts`, `objects.ts` — **DH2 follows CE on purpose (AG61)**; only under the switch |
 
 **Combat and AI, items, world map, other** — done 2026-12-15 under `engine_fixes=sfall` (known_bugs EF2:
-20 done, push on a knocked-down teammate and the empty encounter table already in DH2; multihex
+21 done (push with EF4), the empty encounter table already in DH2; multihex
 closing-in and the dead_bodies_age fix in part). The rows as found:
 
 **Combat and AI:**
@@ -141,6 +141,6 @@ AI distance cap, combat XP when combat ends by elevation change, weapon FID afte
 1. ~~Add the `engine_fixes` key~~ — done 2026-12-15 (`src/engineFixes.ts`, `Config.engine.engineFixes`).
 2. Settle 2.3 (read CE + DH2 for each), move rows to 2.1 or drop them.
 3. ~~Implement 2.1~~ — done (EF1, EF2). Next: play-test with `engine_fixes=sfall` (UPU install), and
-   the two CE gaps found on the way (EF4).
+   the two CE gaps found on the way (EF4) — fixed 2026-12-15.
 4. RP's restored content: a `setup.py --game` profile once an RP install is at hand (pipeline change,
    needs approval).

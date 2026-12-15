@@ -1576,18 +1576,32 @@ export class Combat {
     // The full AP at the start of a combatant's turn. [dh2] engine_fixes=sfall (sfall BugFixes.cpp
     // combat_hack, wiki/rp_fixes.md 2.1): attack_complex's free AP (_gcsd) go to the combatant whose
     // turn it is while the start data lasts (CE _combat_set_move_all: to every combatant).
+    // Without the switch the turn's AP are the round's (CE gives them all in _combat_set_move_all,
+    // attack_complex's bonus included; setMoveAll keeps that bonus for the round, known_bugs EF4).
     private turnAP(c: Critter): void {
         c.AP!.resetAP()
-        if (engineFixes() && this.gcsd) {
-            c.AP!.combat += this.gcsd.actionPointsBonus
+        if (engineFixes()) {
+            if (this.gcsd) {
+                c.AP!.combat += this.gcsd.actionPointsBonus
+            }
+        } else {
+            c.AP!.combat += this.roundApBonus
         }
     }
 
-    // CE combat.cc _combat_set_move_all — full AP for every combatant at a round's start.
+    // attack_complex's free AP that this round's _combat_set_move_all gave every combatant.
+    private roundApBonus = 0
+
+    // CE combat.cc _combat_set_move_all — full AP for every combatant at a round's start, plus
+    // attack_complex's actionPointsBonus while its start data (_gcsd) is set (known_bugs EF4).
     private setMoveAll(): void {
+        this.roundApBonus = this.gcsd?.actionPointsBonus ?? 0
         for (const c of this.combatants) {
             if (this.isActiveCombatant(c)) {
                 c.AP?.resetAP()
+                if (c.AP) {
+                    c.AP.combat += this.roundApBonus
+                }
             }
         }
     }
