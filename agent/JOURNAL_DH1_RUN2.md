@@ -126,15 +126,49 @@ der Robe der Kathedrale.
     Die rote öffnet das Abzeichen der Kathedrale, das Albert schon trug. Die schwarze nimmt nur den
     schwarzen Schlüssel (trägt Morpheus oben im Turm) oder Dietriche mit −60. Im Turm wurden die
     Nightkin sofort feindlich. Ihr Skript greift an, wenn sie den Spieler sehen und die Gruppe größer als
-    eins ist (`metarule(16)`, Gruppengröße samt Spieler, wie in fallout1-ce `getPartyMemberCount`). Ian
-    lässt sich in Fallout 1 nicht wegschicken. Die schwarze Tür ging mit Dietrichen auf (einmal brachen
+    eins ist (`metarule(16)`, Gruppengröße samt Spieler, wie in fallout1-ce `getPartyMemberCount`). (Hier
+    stand zuerst, Ian lasse sich nicht wegschicken; das war falsch, siehe Schritt 28.) Die schwarze Tür ging mit Dietrichen auf (einmal brachen
     sie, neu geladen). Der Abgang selbst liegt aber im Blickfeld des Nightkin-Wächters bei Lasher,
     auch schleichend. Dreimal sah er Albert, und dessen Waffe traf mit über 100 Schaden. Zweimal starb
     Albert sofort, einmal starb Ian und Albert blieb mit 22 HP stehen.
 
-**Stand:** Level 8, Vats zerstört. Spielstand `r2_62_before_stairs` (schleichend vor dem Blickfeld des
-Wächters, schwarze Tür offen). Zum Master geht es nur, wenn der Wächter Albert mit Begleiter nicht sieht.
-Möglich wäre, Ian zu verlieren (dann reicht Abzeichen oder Robe), oder den Wächter zu besiegen.
+## Fortsetzung: Ian wartet, der Master, das Ende
+
+28. **Kampf gegen den Wächter: aussichtslos.** Metallrüstung an (Laser DR 75), Buffout und Mentats, Kampf
+    aus der Türöffnung mit der Schrotflinte, gezielt auf die Augen. Der Wächter hat 90 HP und RK 29, die
+    Schrotflinte machte nach seiner Rüstung 2–9 pro Treffer, er selbst etwa 19 pro Runde, und Ian starb an
+    einem einzigen Feuerstoß (118). Neu geladen. Ein Blick in Ians Skript zeigte dann den Weg, an den sich der
+    Spieler erinnert hatte: Ians normales Gesprächsmenü hat eine Option, mit der man ihn entlässt. Er bleibt
+    dann stehen, wo er ist, und spricht man ihn später wieder an, bietet er an, wieder mitzukommen. Das ist
+    reines Skriptverhalten (`party_remove`, Status 3 → Wiedereintritt), kein Engine-Thema; die CE-Funktionen
+    zum Nachziehen der Gruppe betreffen nur echte Mitglieder.
+29. **Allein hinunter.** Ian am Eingang von Ebene 1 entlassen (an der schwarzen Tür ging es auch, aber auf
+    dem Weg dorthin sieht der Wächter die Gruppe; zweimal starb Albert so). In der Robe ließ der Wächter
+    Albert allein durch. Im Versteck des Masters: Der Weg führt durch eine Geheimwand, die ein Riegel am
+    Bücherregal öffnet (Lockpick am Regal, dann benutzen; die Wand schließt nach 20 Sekunden wieder). Eine
+    Mutantenwache fragt nach dem Anliegen; mit Speech 176 geblufft, +750 XP. Aufzug nach unten.
+30. **Die Bombe: verworfen.** Auf der Bombenebene (zwei verschlossene Türen, Lockpick −40 und Dietriche
+    −20) ließ sich der Sprengkopf mit Science scharf machen (braucht 70, Albert hatte mit Mentats 71, Wurf
+    −40). Aber jede Berührung des Computers setzt eine Kartenvariable, und jede Wache, die Albert danach
+    sieht, greift an; eine stand direkt daneben. Auf der Flucht gestorben. Originalverhalten.
+31. **Vrees Beweis.** Der Sieg im Gespräch mit dem Master hängt an einer Option, die nur mit Vrees
+    Autopsie-Holodisk (oder dem Gespräch mit ihr) erscheint. Also zurück: Ian wieder aufgenommen, aus der
+    Kathedrale, zur Brotherhood (unterwegs Raider: Albert ohne Munition gestorben, neu geladen; danach mit
+    Metallrüstung Radskorpione und eine Schlacht zwischen Skorpionen und Maulwurfsratten überstanden).
+    Bei Vree die Frage nach den Mutationen (braucht IN 7, Mentats) und die Nachfrage nach Beweisen: die Disk.
+32. **Der Master.** Zurück, Ian wieder am Eingang entlassen, derselbe Weg hinunter. Vor dem Master liegt ein
+    psychisches Feld: Es macht bei jedem Schritt Schaden (56 → 10 HP) und senkt Werte. Beim ersten Versuch
+    war die Wirkung der Mentats von Vree abgelaufen (IN 6), und die IN-7-Option fehlte; neu geladen, Mentats
+    vor der Tür genommen, mit IN 7 angekommen. Die Kette aus mehreren Speech-Proben, die Disk als Beweis, die
+    letzte Probe bestanden: Der Master zündet seine eigene Bombe, 240 Sekunden Countdown.
+33. **Flucht und Ende.** Zwei Stimpaks, Aufzug, an der Wache vorbei (wieder geblufft), Geheimwand,
+    Treppe, Ian am Eingang wieder aufgenommen, Ausgangstür, von der Karte: mit 66 Sekunden Rest. Auf der
+    Weltkarte die Explosion: +10 000 XP, Level 9, und weil die Vats schon zerstört waren, der Sprung nach
+    Vault 13 (`v13ent`). Dort beendet das Skript des Spielers das Spiel (`metarule(13)`), die Seite kehrt ins
+    Hauptmenü zurück. Filme und Abspann übersprang der Agent-Modus (`nomovies`). **Spiel gewonnen.**
+
+**Stand:** Ende erreicht, Level 9, Ian lebt. Letzter Spielstand vor dem Verlassen der Kathedrale:
+`r2_95_escape_ground`.
 
 ## Werkzeug (Agent-Helfer, kein Engine-Code)
 
@@ -161,6 +195,15 @@ Möglich wäre, Ian zu verlieren (dann reicht Abzeichen oder Robe), oder den Wä
   muss man deshalb Feld für Feld gehen.
 - `goto(uid)` pendelte vor Gizmos Schreibtisch zwischen zwei Feldern hin und her, statt anzukommen. Mit
   `walk` auf das Nachbarfeld und `use` ging es. Agent-API, nicht Engine; noch nicht untersucht.
+- `elevator(level, mapID)` nimmt immer das nächste Aufzugsfeld; für einen anderen Aufzug auf derselben
+  Ebene erst hinlaufen. Einmal meldete es Erfolg, das Panel blieb aber offen; der Knopf der Etage direkt
+  geklickt half. `level` ist die Ebene der Zielkarte, nicht die Nummer des Knopfs.
+- Nach dem Laden eines Spielstands tragen die Objekte neue uids; Türen und Regale über die Position suchen.
+- `observe().player.ammo.spare` zeigte 156 bei acht Schrotpatronen im Inventar; die Zahl stimmt nicht.
+  Agent-API, nicht untersucht.
+- Tod und Spielende laden die Seite neu, und das JS des Agenten geht verloren. Um zu sehen, was beim
+  Verlassen der Kathedrale geschah, habe ich Karte, Modus, Countdown und XP alle 100 ms in den
+  `sessionStorage` geschrieben und den Aufrufer von `returnToMainMenu` mitgeschrieben (nur gelesen).
 
 ## Engine-Fehler
 
@@ -202,7 +245,9 @@ Keine Abkürzung, die das Spiel verändert hätte. Zur Planung habe ich ab Schri
 als `observe()` zeigt: Inventare auf der Karte (wer eine Robe, wer den schwarzen Schlüssel trägt) und die
 Skripte von Türen und Wachen. Im Diebstahlfenster gibt es keinen Agent-Helfer für einen einzelnen
 Gegenstand; die Robe und der Versuch beim Master liefen über die Replay-Steuerung des Fensters
-(`stMove`, `stDone`), die genau einen Zug im Fenster ausführt.
+(`stMove`, `stDone`), die genau einen Zug im Fenster ausführt. Ab Schritt 28 ebenso: Skripte und
+Kartendaten (Ian, Wachen, Türen, Bombe, Master, Vree) und Werte wie Globalvariablen und Kreaturenwerte
+gelesen, um Wege zu planen; ein Aufzugsknopf einmal per DOM-Klick gedrückt (wie ein Mausklick).
 
 ## Spielstände
 
@@ -259,3 +304,14 @@ Gegenstand; die Robe und der Versuch beim Master liefen über die Replay-Steueru
 | r2_59_red_door             | childrn1 | rote Tür offen                                     |
 | r2_61_black_door           | childrn1 | schwarze Tür offen                                 |
 | r2_62_before_stairs        | childrn1 | schleichend vor dem Blickfeld des Wächters         |
+| r2_65_ian_waits            | childrn1 | Ian an der schwarzen Tür entlassen                 |
+| r2_67_secret_door          | mstrlr12 | durch die Geheimwand                               |
+| r2_69_mstrlr34             | mstrlr34 | untere Ebene des Verstecks                         |
+| r2_76_mentats_bomb         | mstrlr34 | am Bombencomputer (Weg verworfen)                  |
+| r2_79_cathedral_ground     | childrn1 | Ian wieder dabei, Ebene 0                          |
+| r2_82_vree_disk            | brohd34  | Vrees Holodisk                                     |
+| r2_84_ian_waits_entry      | childrn1 | Ian am Eingang von Ebene 1 entlassen               |
+| r2_90_mentats_master       | mstrlr34 | Mentats, vor dem Weg zum Master                    |
+| r2_91_master_convinced     | mstrlr34 | Master überzeugt, Countdown läuft                  |
+| r2_94_ian_rejoined_escape  | childrn1 | Ian wieder dabei, auf der Flucht                   |
+| r2_95_escape_ground        | childrn1 | Ebene 0, 66 Sekunden Rest, vor dem Ende            |
