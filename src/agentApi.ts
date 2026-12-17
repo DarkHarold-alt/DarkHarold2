@@ -412,11 +412,13 @@ function inventory(): Record<string, unknown> {
         armor: p.armor?.name ?? null,
         leftHand: p.leftHand?.name ?? null,
         rightHand: p.rightHand?.name ?? null,
+        // amount counts boxes for ammo; rounds is what they hold (a part-used top box included)
         items: p.inventory.map((o: Obj) => ({
             uid: o.uid,
             name: o.name,
             subtype: o.subtype,
             amount: o.amount ?? 1,
+            ...(o.subtype === 'ammo' ? { rounds: ammoStackRounds(o) } : {}),
         })),
     }
 }

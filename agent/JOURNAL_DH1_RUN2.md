@@ -200,8 +200,9 @@ der Robe der Kathedrale.
   Ebene erst hinlaufen. Einmal meldete es Erfolg, das Panel blieb aber offen; der Knopf der Etage direkt
   geklickt half. `level` ist die Ebene der Zielkarte, nicht die Nummer des Knopfs.
 - Nach dem Laden eines Spielstands tragen die Objekte neue uids; Türen und Regale über die Position suchen.
-- `observe().player.ammo.spare` zeigte 156 bei acht Schrotpatronen im Inventar; die Zahl stimmt nicht.
-  Agent-API, nicht untersucht.
+- `observe().player.ammo.spare` zeigte 156 bei „acht Schrotpatronen“ im Inventar. Die Zahl stimmte: `amount`
+  in `inventory()` zählt bei Munition Schachteln (8 zu je 20, die oberste angebrochen), nicht Patronen.
+  `inventory()` meldet bei Munition jetzt zusätzlich `rounds`.
 - Tod und Spielende laden die Seite neu, und das JS des Agenten geht verloren. Um zu sehen, was beim
   Verlassen der Kathedrale geschah, habe ich Karte, Modus, Countdown und XP alle 100 ms in den
   `sessionStorage` geschrieben und den Aufrufer von `returnToMainMenu` mitgeschrieben (nur gelesen).
