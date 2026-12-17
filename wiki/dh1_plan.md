@@ -396,6 +396,10 @@ scr_build_lookup_table` / `exec_script_proc`: a missing procedure runs `start` w
   (a Vats trap under Ian): clearing the walk (`register_clear`) dropped the move's callback. In fallout1-ce
   `anim_set_end` calls `combat_anim_finished` and the turn goes on after the hit or death animation; the
   opcode now passes the move's callback to `critterDamage` (and on to `critterKill`), in combat only.
+- Fixed (second run, 2026-12-17): the Cathedral (`childrn1` elevation 1) had no way out — its front doors
+  (`CHOCDOOR`: use moves the player to elevation 0) lie past the black border, and `[dh2] walk_limit` (a DH2
+  addition; CE has no walk limit) widened the border over exit grids only. Doors now widen it too
+  (`render/camera.ts walkBorderBounds`).
 - Open: at world map entry `map_save_in_game(true)` also runs `map_exit_p_proc` and unloads the map; DH2
   runs the exit procs only when the next map loads (`mapLoader.ts`), so they come later than in CE.
 

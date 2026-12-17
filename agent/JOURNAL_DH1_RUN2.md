@@ -90,10 +90,51 @@ Gewählt, weil Charisma, Intelligenz und Sprechen viele Gesprächswege öffnen, 
     Originalverhalten. Mit Alarm sind alle Mutanten feindlich; Ian lief den Wachen entgegen und starb.
     Dabei kam ein Engine-Fehler heraus: Der Kampf hing in Ians Zug (siehe Engine-Fehler, behoben).
 
-**Stand (Ende des Laufs):** Level 6 in `mbvats12`, Spielstand `r2_37_krupper_10` (unentdeckt, zehn Felder
-vor Krupper). Weiter ginge es nur mit der Robe der Kathedrale (also die Kathedrale vor der Basis) oder
-über einen Kampf mit Alarm, für den Albert auf Level 6 zu schwach ist. Vats, Master und Endsequenz sind in
-diesem Lauf nicht erreicht.
+**Stand nach Schritt 20:** Level 6 in `mbvats12`, Spielstand `r2_37_krupper_10`. Weiter ging es nur mit
+der Robe der Kathedrale.
+
+### Fortsetzung: Robe, Vats, Kathedrale
+
+21. **Die Robe.** Zur Kathedrale (Feld südlich vom Boneyard, auf der Weltkarte noch unentdeckt, direkt
+    angelaufen). Durch die vordere Tür kommt man per Skript ins Innere (Ebene 1). Zwei Figuren tragen eine
+    Robe im Inventar: Lasher und der Ladenbesitzer; der Laden verkauft keine. Lasher gibt sie im Gespräch
+    nicht her. Diebstahl (Steal 54) schlug einmal fehl (Kampf, neu geladen), beim nächsten Versuch klappte
+    er. Robe als Rüstung (RK 9 statt 14), angezogen erst vor den Vats.
+22. **Kein Weg aus der Kathedrale (Engine-Fehler, behoben).** Die Ausgangstüren liegen jenseits der
+    DH2-Laufgrenze am schwarzen Rand; Albert kam nicht hin. Siehe Engine-Fehler.
+23. **Zurück in die Basis.** Torwachen wieder belogen. Die Tür öffnet der Skill Lockpick mit −60 (etwa
+    9 %). Nach dem Laden kam immer dasselbe Ergebnis: Der Aktionsrekorder setzt den Zufall pro Aktion neu,
+    also bringt dieselbe Aktion nach demselben Laden denselben Wurf. Erst mit einem Schritt vorher änderte
+    sich der Wurf, beim vierten Laden ging die Tür auf. Im Gang zum Aufzug wieder Fallenschaden (41 HP),
+    ausgeruht. Im Aufzug stand Albert schon auf dem Auslösefeld; erst nachdem Ian aus der Kabinentür
+    geschoben war und Albert hinaus- und wieder hineinging, kam das Bedienfeld.
+24. **Krupper mit Robe.** Er hält Albert für ein Kind der Kathedrale und redet. Nach dem Gespräch startet
+    sein Skript einen Timer von 20 Sekunden; sieht er Albert danach noch, greift er an (beim Ausruhen in
+    seiner Nähe passiert). Also sofort zum zweiten Aufzug. Unten +2000 XP fürs unbemerkte Eindringen.
+25. **Die Vats.** Am Steuercomputer: Science-Probe für den Zugang, im Menü die Codes, dann ein Hack der
+    Firewall (Science −10, beim zweiten Fehlschlag Alarm). Er klappte im zweiten Anlauf. Gewählt: drei
+    Minuten Countdown. Zurück über beide Aufzüge nach `mbent` und hinaus: +10 000 XP, Level 8.
+    - Erster Versuch: auf der Reise eine Supermutanten-Patrouille, 50 Schaden auf einen Schlag, Albert (nur
+      Robe, 34 HP) tot. Auf der Weltkarte kann man nicht speichern, also ab dem Computer wiederholt.
+    - Zweiter Versuch: In `mbent` erste Hilfe benutzt. Die kostet in fallout1-ce 30 Minuten
+      (`skill.cc`), der Countdown lief ab, während Albert noch in der Basis war: Spielende, Hauptmenü.
+      Originalverhalten. Dritter Versuch mit Stimpak statt erster Hilfe, Metallrüstung angezogen, gespeichert
+      (`r2_54`), hinaus.
+26. **Speech für den Master.** Die 34 Punkte der zwei Level gingen in Speech (108 → 176, Tag-Skill). Das
+    Gespräch mit dem Master besteht aus mehreren Speech-Proben. Unterwegs sechs Radskorpione besiegt.
+27. **Der Weg zum Master.** In der Kathedrale führt der Abgang hinter einer roten und einer schwarzen Tür.
+    Die rote öffnet das Abzeichen der Kathedrale, das Albert schon trug. Die schwarze nimmt nur den
+    schwarzen Schlüssel (trägt Morpheus oben im Turm) oder Dietriche mit −60. Im Turm wurden die
+    Nightkin sofort feindlich. Ihr Skript greift an, wenn sie den Spieler sehen und die Gruppe größer als
+    eins ist (`metarule(16)`, Gruppengröße samt Spieler, wie in fallout1-ce `getPartyMemberCount`). Ian
+    lässt sich in Fallout 1 nicht wegschicken. Die schwarze Tür ging mit Dietrichen auf (einmal brachen
+    sie, neu geladen). Der Abgang selbst liegt aber im Blickfeld des Nightkin-Wächters bei Lasher,
+    auch schleichend. Dreimal sah er Albert, und dessen Waffe traf mit über 100 Schaden. Zweimal starb
+    Albert sofort, einmal starb Ian und Albert blieb mit 22 HP stehen.
+
+**Stand:** Level 8, Vats zerstört. Spielstand `r2_62_before_stairs` (schleichend vor dem Blickfeld des
+Wächters, schwarze Tür offen). Zum Master geht es nur, wenn der Wächter Albert mit Begleiter nicht sieht.
+Möglich wäre, Ian zu verlieren (dann reicht Abzeichen oder Robe), oder den Wächter zu besiegen.
 
 ## Werkzeug (Agent-Helfer, kein Engine-Code)
 
@@ -148,50 +189,73 @@ diesem Lauf nicht erreicht.
   `critter_dmg` im Kampf den Callback des unterbrochenen Laufens an `critterDamage` weiter, und
   `critterDamage` reicht ihn auch an `critterKill` durch (danach geht der Zug weiter). Außerhalb des Kampfs
   verfällt der Rest der Sequenz wie in CE.
+- **Behoben (2cf769ae): Ausgang der Kathedrale hinter der Laufgrenze.** `[dh2] walk_limit` (DH2-Zusatz,
+  CE hat keine solche Grenze) lässt niemanden über den schwarzen Kartenrand laufen und weitet die Grenze
+  nur über Ausgangsgitter aus. Die Ausgangstüren der Kathedrale auf Ebene 1 (`CHOCDOOR`, Benutzen setzt den
+  Spieler auf Ebene 0) liegen jenseits davon, also war die Kathedrale eine Falle. Jetzt weiten auch Türen
+  die Grenze aus (`camera.ts walkBorderBounds`).
 - Agent-API: `barterPut` mit negativer Menge legte einen negativen Stapel an; jetzt nur Mengen ab 1.
 
 ## Dev-Konsolen-Abkürzungen
 
-Keine.
+Keine Abkürzung, die das Spiel verändert hätte. Zur Planung habe ich ab Schritt 21 aber mehr gelesen,
+als `observe()` zeigt: Inventare auf der Karte (wer eine Robe, wer den schwarzen Schlüssel trägt) und die
+Skripte von Türen und Wachen. Im Diebstahlfenster gibt es keinen Agent-Helfer für einen einzelnen
+Gegenstand; die Robe und der Versuch beim Master liefen über die Replay-Steuerung des Fensters
+(`stMove`, `stDone`), die genau einen Zug im Fenster ausführt.
 
 ## Spielstände
 
-| Name                      | Karte    | Notiz                                              |
-| ------------------------- | -------- | -------------------------------------------------- |
-| r2_00_start               | v13ent   | neues Spiel, Albert                                |
-| r2_01_shady_sands         | shadyw   | erste Ankunft                                      |
-| r2_02_scorp_quest         | shadyw   | Aufträge von Aradesh, Razlo, Seth                  |
-| r2_03_caves               | caves    | am Höhleneingang                                   |
-| r2_04_cave_cleared        | caves    | alle neun Skorpione tot                            |
-| r2_05_level2              | caves    | nach dem Level-up                                  |
-| r2_06_shady_done          | shadyw   | Gegengift, Tandi gesprochen, Pistole weggesteckt   |
-| r2_07_killian_job         | junkkill | Kenji tot, Auftrag gegen Gizmo                     |
-| r2_08_confession          | junkcsno | Geständnis auf Band                                |
-| r2_09_junktown_shotgun    | junkent  | Schrotflinte gekauft                               |
-| r2_10_hub_beth            | hubdwntn | an Beths Theke (zeigt den Ladefehler)              |
-| r2_11_hub_metal_armor     | hubdwntn | Metallrüstung angelegt                             |
-| r2_12_caravan_signed      | hubdwntn | bei der Crimson Caravan angeheuert                 |
-| r2_13_departure_day       | hubdwntn | Abfahrtstag 3. Januar                              |
-| r2_14_brotherhood_caravan | brohdent | Karawane an der Brotherhood                        |
-| r2_15_bos_initiation      | brohdent | Aufnahmeprüfung angenommen                         |
-| r2_16_hub_supplies        | hubdwntn | Seil, RadAway, Munition                            |
-| r2_17_necropolis          | hotel    | erste Ankunft                                      |
-| r2_18_underground_leader  | hallded  | Gespräch mit dem Anführer friedlich                |
-| r2_19_watershed_building  | watrshd  | im Gebäude über dem Vault-Einstieg                 |
-| r2_20_vault12             | vaultnec | in Vault 12                                        |
-| r2_21_water_chip          | vaultnec | Wasserchip genommen, Level 4                       |
-| r2_22_pump_fixed          | watrshd  | Pumpe repariert                                    |
-| r2_23_chip_delivered      | vault13  | Chip abgeliefert, Level 6                          |
-| r2_24_glow_entrance       | glowent  | am Kraterrand, Strahlung 32                        |
-| r2_25_glow_tape           | glowent  | Holodisk geholt, RadAway genommen, ~500 Rad        |
-| r2_26_bos_tape            | hubent   | im Hub (Stadtnummer verwechselt), vor dem Fix-Test |
-| r2_27_bos_initiate        | brohdent | Holodisk abgegeben, Initiate                       |
-| r2_29_mb_gate             | mbent    | vor dem Tor der Militärbasis                       |
-| r2_30_mb_bluffed          | mbent    | Torwachen belogen                                  |
-| r2_31_mb_door             | mbent    | vor der verschlossenen Tür                         |
-| r2_32_mb_door_open        | mbent    | Tür aufgebrochen                                   |
-| r2_33_mb_inside           | mbstrg12 | in der Basis                                       |
-| r2_34_mb_elevator         | mbstrg12 | am Aufzug                                          |
-| r2_35_vats_level1         | mbvats12 | im Vorraum des Aufzugs, HP 48                      |
-| r2_36_vats_before_krupper | mbvats12 | geheilt, Schrotflinte in der Hand, schleichend     |
-| r2_37_krupper_10          | mbvats12 | zehn Felder vor Krupper, unentdeckt                |
+| Name                       | Karte    | Notiz                                              |
+| -------------------------- | -------- | -------------------------------------------------- |
+| r2_00_start                | v13ent   | neues Spiel, Albert                                |
+| r2_01_shady_sands          | shadyw   | erste Ankunft                                      |
+| r2_02_scorp_quest          | shadyw   | Aufträge von Aradesh, Razlo, Seth                  |
+| r2_03_caves                | caves    | am Höhleneingang                                   |
+| r2_04_cave_cleared         | caves    | alle neun Skorpione tot                            |
+| r2_05_level2               | caves    | nach dem Level-up                                  |
+| r2_06_shady_done           | shadyw   | Gegengift, Tandi gesprochen, Pistole weggesteckt   |
+| r2_07_killian_job          | junkkill | Kenji tot, Auftrag gegen Gizmo                     |
+| r2_08_confession           | junkcsno | Geständnis auf Band                                |
+| r2_09_junktown_shotgun     | junkent  | Schrotflinte gekauft                               |
+| r2_10_hub_beth             | hubdwntn | an Beths Theke (zeigt den Ladefehler)              |
+| r2_11_hub_metal_armor      | hubdwntn | Metallrüstung angelegt                             |
+| r2_12_caravan_signed       | hubdwntn | bei der Crimson Caravan angeheuert                 |
+| r2_13_departure_day        | hubdwntn | Abfahrtstag 3. Januar                              |
+| r2_14_brotherhood_caravan  | brohdent | Karawane an der Brotherhood                        |
+| r2_15_bos_initiation       | brohdent | Aufnahmeprüfung angenommen                         |
+| r2_16_hub_supplies         | hubdwntn | Seil, RadAway, Munition                            |
+| r2_17_necropolis           | hotel    | erste Ankunft                                      |
+| r2_18_underground_leader   | hallded  | Gespräch mit dem Anführer friedlich                |
+| r2_19_watershed_building   | watrshd  | im Gebäude über dem Vault-Einstieg                 |
+| r2_20_vault12              | vaultnec | in Vault 12                                        |
+| r2_21_water_chip           | vaultnec | Wasserchip genommen, Level 4                       |
+| r2_22_pump_fixed           | watrshd  | Pumpe repariert                                    |
+| r2_23_chip_delivered       | vault13  | Chip abgeliefert, Level 6                          |
+| r2_24_glow_entrance        | glowent  | am Kraterrand, Strahlung 32                        |
+| r2_25_glow_tape            | glowent  | Holodisk geholt, RadAway genommen, ~500 Rad        |
+| r2_26_bos_tape             | hubent   | im Hub (Stadtnummer verwechselt), vor dem Fix-Test |
+| r2_27_bos_initiate         | brohdent | Holodisk abgegeben, Initiate                       |
+| r2_29_mb_gate              | mbent    | vor dem Tor der Militärbasis                       |
+| r2_30_mb_bluffed           | mbent    | Torwachen belogen                                  |
+| r2_31_mb_door              | mbent    | vor der verschlossenen Tür                         |
+| r2_32_mb_door_open         | mbent    | Tür aufgebrochen                                   |
+| r2_33_mb_inside            | mbstrg12 | in der Basis                                       |
+| r2_34_mb_elevator          | mbstrg12 | am Aufzug                                          |
+| r2_35_vats_level1          | mbvats12 | im Vorraum des Aufzugs, HP 48                      |
+| r2_36_vats_before_krupper  | mbvats12 | geheilt, Schrotflinte in der Hand, schleichend     |
+| r2_37_krupper_10           | mbvats12 | zehn Felder vor Krupper, unentdeckt                |
+| r2_38_cathedral            | childrn1 | vor der Kathedrale                                 |
+| r2_41_robe                 | childrn1 | Robe gestohlen (Lasher)                            |
+| r2_42_robe_outside         | childrn1 | wieder draußen                                     |
+| r2_44_mb_bluffed           | mbent    | Torwachen erneut belogen                           |
+| r2_47_mb_inside            | mbstrg12 | in der Basis                                       |
+| r2_49_vats_robe            | mbvats12 | mit Robe in den Vats                               |
+| r2_50_krupper_passed       | mbvats12 | an Krupper vorbei (sein Timer läuft)               |
+| r2_53_at_computer          | mbvats12 | Ebene 1, am Steuercomputer                         |
+| r2_54_vats_countdown_mbent | mbent    | Countdown läuft, Metallrüstung an                  |
+| r2_55_vats_blown           | desert3  | Vats zerstört, Level 8                             |
+| r2_56_speech176            | desert3  | Punkte in Speech                                   |
+| r2_59_red_door             | childrn1 | rote Tür offen                                     |
+| r2_61_black_door           | childrn1 | schwarze Tür offen                                 |
+| r2_62_before_stairs        | childrn1 | schleichend vor dem Blickfeld des Wächters         |
