@@ -66,7 +66,8 @@ Gewählt, weil Charisma, Intelligenz und Sprechen viele Gesprächswege öffnen, 
     unsichtbare Strahlungsfelder (Spatial-Skripte, je 20–50 Rad pro Feld) die meiste Strahlung. Die
     Routenplanung um die Felder half nur halb: Ian läuft auf eigenem Weg hinterher, und betritt er ein Feld,
     bekommt Albert die Strahlung ab. Das Skript bestraft immer den Spieler, und in CE prüft jedes bewegte
-    Objekt die Spatials, also ist das Originalverhalten. Ian lässt sich in F1 nicht warten heißen. Albert
+    Objekt die Spatials, also ist das Originalverhalten. (Ian hätte man im Gespräch entlassen und später
+    wieder aufnehmen können, das fand ich erst in Schritt 28.) Albert
     kam mit etwa 525 Rad heraus und nahm seine drei RadAway.
 15. **Zwei Engine-Fehler auf der Weltkarte.** Auf der Reise stieg die Strahlung weiter, bis über 10 000,
     und die RadAway wirkten nicht. Siehe Engine-Fehler. Nach den Fixes wirkten sie (−375 Rad, Stand 159),
