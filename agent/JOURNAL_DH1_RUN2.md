@@ -154,7 +154,7 @@ der Robe der Kathedrale.
     sieht, greift an; eine stand direkt daneben. Auf der Flucht gestorben. Originalverhalten.
 31. **Vrees Beweis.** Der Sieg im Gespräch mit dem Master hängt an einer Option, die nur mit Vrees
     Autopsie-Holodisk (oder dem Gespräch mit ihr) erscheint. Also zurück: Ian wieder aufgenommen, aus der
-    Kathedrale, zur Brotherhood (unterwegs Raider: Albert ohne Munition gestorben, neu geladen; danach mit
+    Kathedrale, zur Brotherhood (unterwegs Raider: Albert gestorben, neu geladen; danach mit
     Metallrüstung Radskorpione und eine Schlacht zwischen Skorpionen und Maulwurfsratten überstanden).
     Bei Vree die Frage nach den Mutationen (braucht IN 7, Mentats) und die Nachfrage nach Beweisen: die Disk.
 32. **Der Master.** Zurück, Ian wieder am Eingang entlassen, derselbe Weg hinunter. Vor dem Master liegt ein
@@ -203,6 +203,13 @@ der Robe der Kathedrale.
 - `observe().player.ammo.spare` zeigte 156 bei „acht Schrotpatronen“ im Inventar. Die Zahl stimmte: `amount`
   in `inventory()` zählt bei Munition Schachteln (8 zu je 20, die oberste angebrochen), nicht Patronen.
   `inventory()` meldet bei Munition jetzt zusätzlich `rounds`.
+- Der Raider-Tod auf dem Weg zur Brotherhood war kein Munitionsmangel: Bei einem Schuss mit 57 % ließ ein
+  kritischer Fehlschuss Albert die Schrotflinte fallen (fallout1-ce `actions.cc show_damage_to_object`,
+  `DAM_DROP` → `obj_drop` legt die Waffe vor die Füße; Originalverhalten, DH2 macht es genauso). Der
+  Kampfhelfer hob sie nicht auf, Albert boxte weiter und starb. `fight()` hebt eine fallen gelassene Waffe
+  jetzt auf und nimmt sie wieder in die Hand (`rearm`). Ein kritischer Treffer auf den Arm lässt dagegen in
+  CE nichts fallen: dort wird die Waffe des Angreifers übergeben, und `obj_drop` findet sie nicht im
+  Inventar des Getroffenen.
 - Tod und Spielende laden die Seite neu, und das JS des Agenten geht verloren. Um zu sehen, was beim
   Verlassen der Kathedrale geschah, habe ich Karte, Modus, Countdown und XP alle 100 ms in den
   `sessionStorage` geschrieben und den Aufrufer von `returnToMainMenu` mitgeschrieben (nur gelesen).
