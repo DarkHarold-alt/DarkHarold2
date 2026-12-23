@@ -28,6 +28,7 @@ import {
     Point,
     pointInBoundingBox,
 } from './geometry.js'
+import { sheetPixel } from './render/sheetPixel.js'
 import globalState from './globalState.js'
 import { world } from './state/world.js'
 import { uiState } from './state/uiState.js'
@@ -734,16 +735,23 @@ export function objectOnScreen(obj: Obj): boolean {
 
 export function objectTransparentAt(obj: Obj, position: Point) {
     const frame = obj.frame !== undefined ? obj.frame : 0
-    const f = assets.imageInfo![obj.art].frameOffsets[obj.orientation!][frame]
-    const sx = f.sx
-    const sy = f.sy ?? 0
+    const info = assets.imageInfo![obj.art]
+    const f = info.frameOffsets[obj.orientation!][frame]
+    const img = assets.images[obj.art]
+    // the image may be larger than the image map's frames (HD sprites of a mod)
+    const px = sheetPixel(
+        { x: f.sx + position.x, y: (f.sy ?? 0) + position.y },
+        info,
+        img.naturalWidth,
+        img.naturalHeight,
+    )
 
     if (!assets.tempCanvasCtx) {
         throw Error()
     }
 
     assets.tempCanvasCtx.clearRect(0, 0, 1, 1) // clear previous color
-    assets.tempCanvasCtx.drawImage(assets.images[obj.art], sx + position.x, sy + position.y, 1, 1, 0, 0, 1, 1)
+    assets.tempCanvasCtx.drawImage(img, px.x, px.y, 1, 1, 0, 0, 1, 1)
     const pixelAlpha = assets.tempCanvasCtx.getImageData(0, 0, 1, 1).data[3]
 
     return pixelAlpha === 0

@@ -102,6 +102,8 @@ Rules worth knowing:
   the UPU installer moves `patch000.dat` away, as UPU contains it).
 - **Two merged files**: `art/imageMap.json` and `proto/pro.json` index every image / proto, so a mod
   ships only its own entries and `mergeModJSON` adds them on top of the vanilla file (the cached one).
+- **Image size**: a mod's PNG may be any multiple of its `imageMap` size (HD sprites): the draw maps it by
+  UV, and the mouse hit test (`objectTransparentAt`) scales with it (`src/render/sheetPixel.ts`).
 - **Stylesheets**: `ui.css` rules whose `url()` a mod overrides are rewritten at start
   (`overrideStylesheets`); the interface code's own `url()` / `img.src` go through `assetUrl`.
 - **Lookups during the build** fall back from the mod's files to earlier mods', then the vanilla
