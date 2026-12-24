@@ -16,293 +16,262 @@ limitations under the License.
  -->
 
 <html>
+
 <head>
-<title>DarkFO</title>
-<meta charset="utf-8">
+	<title>DarkFO</title>
+	<meta charset="utf-8">
 
-<link rel="stylesheet" type="text/css" href="ui.css">
+	<link rel="stylesheet" type="text/css" href="ui.css">
 
-<script src="lib/heart.js"></script>
-<script src="lib/pathfinding-browser.js"></script>
-<script src="lib/pako.min.js"></script>
+	<script src="lib/wasmoon/index.js"></script>
 
-<script src="js/config.js"></script>
-
-<script src="js/util.js"></script>
-<script src="js/geometry.js"></script>
-
-<script src="js/pro.js"></script>
-        
-<script src="js/scripting.js"></script>
-<script src="js/intfile.js"></script>
-<script src="js/dis.js"></script>
-<script src="js/vm.js"></script>
-<script src="js/vm_bridge.js"></script>
-
-<script src="js/object.js"></script>
-<script src="js/critter.js"></script>
-        
-<script src="js/criticalEffects.js"></script>
-<script src="js/skillDependencies.js"></script>
-<script src="js/char.js"></script>
-
-<script src="js/data.js"></script>
-<script src="js/worldmap.js"></script>
-<script src="js/encounters.js"></script>
-
-<script src="js/lightmap.js"></script>
-<script src="js/lighting.js"></script>
-<!-- Optional look-up table -->
-<script src="lut/intensityColorTable.js"></script>
-
-<script src="js/renderer.js"></script>
-<script src="js/canvasrenderer.js"></script>
-<script src="js/webglrenderer.js"></script>
-
-<script src="js/player.js"></script>
-<script src="js/party.js"></script>
-<script src="js/combat.js"></script>
-        
-<script src="js/ui.js"></script>
-<script src="js/audio.js"></script>
-
-<script src="js/saveload.js"></script>
-<script src="js/idbcache.js"></script>
-
-<script src="js/events.js"></script>
-
-<script src="js/net.js"></script>
-
-<script src="js/map.js"></script>
-<script src="js/main.js"></script>
-
-<!-- WebGL vertex shader -->
-<script id="2d-vertex-shader" type="x-shader/x-vertex">
-attribute vec2 a_position;
-
-attribute vec2 a_texCoord;
-varying vec2 v_texCoord;
-
-uniform vec2 u_resolution;
-uniform vec2 u_offset;
-uniform vec2 u_scale;
-
-
-void main() {
-   // convert the rectangle from pixels to 0.0 to 1.0
-   vec2 zeroToOne = (a_position * u_scale + u_offset) / u_resolution;
-
-   // convert from 0->1 to 0->2
-   vec2 zeroToTwo = zeroToOne * 2.0;
-
-   // convert from 0->2 to -1->+1 (clipspace)
-   vec2 clipSpace = zeroToTwo - 1.0;
-
-   gl_Position = vec4(clipSpace * vec2(1, -1), 0, 1);
-
-   v_texCoord = a_texCoord;
-}
-</script>
-
-<!-- WebGL fragment shader -->
-<script id="2d-fragment-shader" type="x-shader/x-fragment">
-precision mediump float;
-
-uniform sampler2D u_image;
-uniform float u_numFrames;
-uniform float u_frame;
-
-varying vec2 v_texCoord;
-
-void main() {
-	float frameWidth = 1.0 / u_numFrames;
-	vec2 coord = v_texCoord;
-	coord.x = coord.x / u_numFrames + frameWidth * u_frame;
-
-	gl_FragColor = texture2D(u_image, coord);
-}
-</script>
-
-<!-- WebGL floor lighting fragment shader -->
-<script id="2d-lighting-fragment-shader" type="x-shader/x-fragment">
-precision mediump float;
-
-// uniform int u_colorTable[0x8000];
-// uniform int u_intensityColorTable[65536];
-// uniform vec3 u_paletteRGB[256];
-
-uniform sampler2D u_colorTable;
-uniform sampler2D u_intensityColorTable;
-uniform sampler2D u_paletteRGB;
-
-uniform sampler2D u_image;
-uniform sampler2D u_lightBuffer;
-
-varying vec2 v_texCoord;
-
-int colorToColorTableRGB(const vec3 color) {
-	// Get 5-bit "paletted" RGB values
-	// for this to work, r, g, and b need to be in the range 0..31 (5 bits)
-	//vec3 v = vec3(color.x*255 / 8, color.y*255 / 8, color.z*255 / 8); // Get 5-bit "paletted" RGB values
-	int r = int(color.r*255.0) / 8;
-	int g = int(color.g*255.0) / 8;
-	int b = int(color.b*255.0) / 8;
-
-	// r << 10 | g << 5 | b
-	return 32*32 * r + 32 * g + b;
-}
-
-vec4 atIndex(sampler2D tex, int index) {
-	const float size = 256.0; // max size of texture
-	float x = mod(float(index), size);
-	float y = /* 1.0 - */ float(index / int(size)); // use upside-down V coordinates because OpenGL likes textures bottom-to-top but we don't play their game
-	return texture2D(tex, vec2((x + 0.5) / size,
-		                       (y + 0.5) / size));
-}
-
-vec3 paletteColor(int palIdx) {
-	return texture2D(u_paletteRGB, vec2((float(palIdx) + 0.5) / 256.0, 1.0)).rgb;
-}
-
-void main() {
-	vec4 tileTexel = texture2D(u_image, v_texCoord);
-	vec4 light = texture2D(u_lightBuffer, v_texCoord);
-
-	float lightIntensity = min(light.r, 65536.0);
-
-	int colorIdx = colorToColorTableRGB(tileTexel.rgb);
-	int palIdx = int(atIndex(u_colorTable, colorIdx).r);
-	int tableIdx = palIdx*256 + int(lightIntensity/512.0);
-	int colorPal = int(atIndex(u_intensityColorTable, tableIdx).r);
-	vec3 color = paletteColor(colorPal);
-
-	gl_FragColor = vec4(color, tileTexel.a);
-}
-</script>
+	<script src="lut/intensityColorTable.js"></script>
+	<script type="module" src="js/main.js"></script>
 </head>
+
 <body>
-<div id="game-container">
-	<canvas id="cnv" width="800" height="600">your browser doesn't support &lt;canvas&gt;</canvas>
-	<div id="overlay-container">
-		<div id="overlay">
-			<div id="fpsOverlay"></div>
-		</div>
-	</div>
-	<div id="lootBox">
-		<div id="lootBoxLeft"></div>
-		<div id="lootBoxRight"></div>
-
-		<div id="lootBoxDoneButton"></div>
-		<div id="lootBoxTakeAllButton"></div>
-	</div>
-	<div id="dialogueContainer">
-  		<div id="dialogueBoxReply"></div>
-		<div id="dialogueBox">
-	  		<div id="dialogueBoxTextArea"></div>
-		</div>
-		<div id="barterBox">
-	  		<div id="barterBoxInventoryLeft"></div>
-	  		<div id="barterBoxInventoryRight"></div>
-
-	  		<div id="barterBoxLeft"></div>
-	  		<div id="barterBoxRight"></div>
-	  		<div id="barterBoxLeftAmount"></div>
-	  		<div id="barterBoxRightAmount"></div>
-
-	  		<div id="barterTalkButton"></div>
-	  		<div id="barterOfferButton"></div>
-		</div>
-	</div>
-	<div id="itemContextMenu"></div>
-	<div id="inventoryBox">
-		<div id="inventoryBoxList"></div>
-		<div id="inventoryDoneButton"></div>
-		<div id="inventoryBoxInfo"></div>
-
-		<!-- item1/item2/armor boxes -->
-		<div id="inventoryBoxItem1"></div>
-		<div id="inventoryBoxItem2"></div>
-		<div id="inventoryBoxArmor"></div>
-	</div>
-	<div id="bar">
-		<div id="displayLog"></div>
-
-		<div id="attackButtonContainer" class="disable-selection">
-			<div id="attackButton"></div>
-			<img id="attackButtonType">
-			<img id="attackButtonWeapon">
-			<div id="attackButtonCalled"></div>
-			<div id="attackButtonAP">
-				<div id="attackButtonAPDigit"></div>
+	<div id="game-container">
+		<canvas id="cnv" width="800" height="600">your browser doesn't support &lt;canvas&gt;</canvas>
+		<canvas id="textOverlay" width="800" height="600"></canvas>
+		<button id="fullscreenBtn" type="button" title="Toggle fullscreen">Fullscreen</button>
+		<div id="overlay-container">
+			<div id="overlay">
+				<div id="fpsOverlay"></div>
 			</div>
 		</div>
-		<div id="inventoryButton"></div>
-		<div id="chrButton"></div>
+		<!-- #uiStage: 800×600 centered coordinate frame for modal panels. -->
+		<!-- All panels that used hardcoded 800×600-era positions live in  -->
+		<!-- here so their existing left/top offsets keep working unchanged -->
+		<!-- regardless of viewport size. Panels dynamically created by JS  -->
+		<!-- (pipboy, automap) are also appended here.                      -->
+		<div id="uiStage" class="ui-stage">
+			<div id="lootBox">
+				<div id="lootBoxLeft"></div>
+				<div id="lootBoxRight"></div>
+				<div id="lootScrollLeftUp" class="lootScroll lootScrollUp"></div>
+				<div id="lootScrollLeftDown" class="lootScroll lootScrollDown"></div>
+				<div id="lootScrollRightUp" class="lootScroll lootScrollUp"></div>
+				<div id="lootScrollRightDown" class="lootScroll lootScrollDown"></div>
 
-		<div id="hpNumber">
-			<div id="hpDigit1" class="number"></div>
-			<div id="hpDigit2" class="number"></div>
-			<div id="hpDigit3" class="number"></div>
-			<div id="hpDigit4" class="number"></div>
-		</div>
-
-		<div id="acNumber">
-			<div id="acDigit1" class="number"></div>
-			<div id="acDigit2" class="number"></div>
-			<div id="acDigit3" class="number"></div>
-			<div id="acDigit4" class="number"></div>
-		</div>
-
-		<div id="skilldexButton"></div>
-
-		<div id="endContainer">
-			<div id="endTurnButton"></div>
-			<div id="endCombatButton"></div>
-		</div>
-	</div>
-	<div id="worldMapContainer">
-		<div id="worldMapBox">
-			<div id="worldMapLabels"></div>
-		</div>
-		<div id="worldMapWorld">
-			<div id="worldmap">
-				<img id="worldmapImage" src="worldmap.png">
-				<div id="worldmapTarget"></div>
-				<div id="worldmapPlayer"></div>
+				<div id="lootBoxDoneButton"></div>
+				<div id="lootBoxTakeAllButton"></div>
 			</div>
-			<div id="areamap"></div>
-		</div>
-	</div>
-	<div id="elevatorBox">
-		<div id="elevatorLabel"></div>
-		<div id="elevatorButton1" class="elevatorButton"></div>
-		<div id="elevatorButton2" class="elevatorButton"></div>
-		<div id="elevatorButton3" class="elevatorButton"></div>
-		<div id="elevatorButton4" class="elevatorButton"></div>
-		<div id="elevatorPositioner"></div>
-	</div>
-	<div id="calledShotBox">
-		<div id="calledShotBackground"></div>
-		<div id="calledShotCancelBtn"></div>
-	
-		<div id="calledShot-head-label" class="calledShotLabel">the head</div>
-		<div id="calledShot-eyes-label" class="calledShotLabel">the eyes</div>
-		<div id="calledShot-leftArm-label" class="calledShotLabel">the left arm</div>
-		<div id="calledShot-rightArm-label" class="calledShotLabel">the right arm</div>
-		<div id="calledShot-leftLeg-label" class="calledShotLabel">the left leg</div>
-		<div id="calledShot-rightLeg-label" class="calledShotLabel">the right leg</div>
-		<div id="calledShot-groin-label" class="calledShotLabel">the groin</div>
-		<div id="calledShot-torso-label" class="calledShotLabel">the torso</div>
+			<div id="dialogueContainer">
+				<img id="dialogueFrame" src="art/intrface/alltlk.png" alt="">
+				<img id="dialogueHighlightUpper" src="art/intrface/hilight1.png" alt="">
+				<img id="dialogueHighlightLower" src="art/intrface/hilight2.png" alt="">
+				<div id="dialogueBoxReply"></div>
+				<div id="dialogueBox">
+					<div id="dialogueBoxTextArea"></div>
+					<div id="dialogueCapsDisplay"></div>
+					<div id="dialogueBarterButton"></div>
+					<div id="dialogueCombatControlButton"></div>
+					<div id="dialogueReviewButton"></div>
+				</div>
+				<div id="barterBox">
+					<div id="barterBoxInventoryLeft"></div>
+					<div id="barterBoxInventoryRight"></div>
 
-		<div id="calledShot-head-chance" class="calledShotChance"></div>
-		<div id="calledShot-eyes-chance" class="calledShotChance"></div>
-		<div id="calledShot-leftArm-chance" class="calledShotChance"></div>
-		<div id="calledShot-rightArm-chance" class="calledShotChance"></div>
-		<div id="calledShot-leftLeg-chance" class="calledShotChance"></div>
-		<div id="calledShot-rightLeg-chance" class="calledShotChance"></div>
-		<div id="calledShot-groin-chance" class="calledShotChance"></div>
-		<div id="calledShot-torso-chance" class="calledShotChance"></div>
-	</div>
+					<div id="barterBoxLeft"></div>
+					<div id="barterBoxRight"></div>
+					<div id="barterBoxLeftAmount"></div>
+					<div id="barterBoxRightAmount"></div>
+
+					<div id="barterScrollLeftUp"></div>
+					<div id="barterScrollLeftDown"></div>
+					<div id="barterScrollRightUp"></div>
+					<div id="barterScrollRightDown"></div>
+
+					<div id="barterOfferScrollLeftUp"></div>
+					<div id="barterOfferScrollLeftDown"></div>
+					<div id="barterOfferScrollRightUp"></div>
+					<div id="barterOfferScrollRightDown"></div>
+
+					<div id="barterBoxPlayerPortrait"></div>
+					<div id="barterBoxMerchantPortrait"></div>
+
+					<div id="barterTalkButton"></div>
+					<div id="barterOfferButton"></div>
+				</div>
+				<div id="companionControlBox"></div>
+				<div id="companionCustomizeBox"></div>
+			</div>
+			<div id="inventoryBox">
+				<div id="inventoryBoxList"></div>
+				<div id="inventoryScrollUp"></div>
+				<div id="inventoryScrollDown"></div>
+				<div id="inventoryDoneButton"></div>
+				<div id="inventoryBoxChar"></div>
+				<div id="inventoryBoxInfo"></div>
+				<div id="inventoryBoxWeight"></div>
+
+				<!-- item1/item2/armor boxes -->
+				<div id="inventoryBoxItem1"></div>
+				<div id="inventoryBoxItem2"></div>
+				<div id="inventoryBoxArmor"></div>
+			</div>
+			<!-- CE ref: inventory.cc:5743 inventoryQuantityWindowInit — Move Items modal -->
+			<div id="moveMultOverlay">
+				<div id="moveMultBox">
+					<canvas id="moveMultCanvas" width="259" height="162"></canvas>
+					<div id="moveMultTitle"></div>
+					<div id="moveMultPlusBtn"></div>
+					<div id="moveMultMinusBtn"></div>
+					<div id="moveMultAllBtn"><span id="moveMultAllText">ALL</span></div>
+					<div id="moveMultDoneBtn"></div>
+					<div id="moveMultCancelBtn"></div>
+				</div>
+			</div>
+			<div id="elevatorBox">
+				<div id="elevatorLabel"></div>
+				<div id="elevatorButton1" class="elevatorButton"></div>
+				<div id="elevatorButton2" class="elevatorButton"></div>
+				<div id="elevatorButton3" class="elevatorButton"></div>
+				<div id="elevatorButton4" class="elevatorButton"></div>
+				<div id="elevatorPositioner"></div>
+			</div>
+			<div id="calledShotBox">
+				<div id="calledShotBackground"></div>
+				<div id="calledShotCancelBtn"></div>
+
+				<div id="calledShot-head-label" class="calledShotLabel">the head</div>
+				<div id="calledShot-eyes-label" class="calledShotLabel">the eyes</div>
+				<div id="calledShot-leftArm-label" class="calledShotLabel">the left arm</div>
+				<div id="calledShot-rightArm-label" class="calledShotLabel">the right arm</div>
+				<div id="calledShot-leftLeg-label" class="calledShotLabel">the left leg</div>
+				<div id="calledShot-rightLeg-label" class="calledShotLabel">the right leg</div>
+				<div id="calledShot-groin-label" class="calledShotLabel">the groin</div>
+				<div id="calledShot-torso-label" class="calledShotLabel">the torso</div>
+
+				<div id="calledShot-head-chance" class="calledShotChance"></div>
+				<div id="calledShot-eyes-chance" class="calledShotChance"></div>
+				<div id="calledShot-leftArm-chance" class="calledShotChance"></div>
+				<div id="calledShot-rightArm-chance" class="calledShotChance"></div>
+				<div id="calledShot-leftLeg-chance" class="calledShotChance"></div>
+				<div id="calledShot-rightLeg-chance" class="calledShotChance"></div>
+				<div id="calledShot-groin-chance" class="calledShotChance"></div>
+				<div id="calledShot-torso-chance" class="calledShotChance"></div>
+			</div>
+		</div>
+		<div id="bar">
+			<div id="displayLog"></div>
+			<div id="logScrollUp"></div>
+			<div id="logScrollDown"></div>
+			<div id="handSwapButton" title="Swap active hand"></div>
+
+			<div id="attackButtonContainer" class="disable-selection">
+				<div id="attackButton"></div>
+				<img id="attackButtonType">
+				<img id="attackButtonWeapon">
+				<div id="attackButtonCalled" style="display:none"></div>
+				<div id="attackButtonAP">
+					<div id="attackButtonAPDigit"></div>
+				</div>
+				<div id="ammoBar"><div id="ammoBarFill"></div></div>
+			</div>
+			<div id="inventoryButton"></div>
+				<div id="optionsButton"></div>
+			<div id="chrButton"></div>
+			<div id="pipBoyButton"></div>
+			<div id="mapButton"></div>
+
+			<div id="hpNumber">
+				<div id="hpDigit1" class="number"></div>
+				<div id="hpDigit2" class="number"></div>
+				<div id="hpDigit3" class="number"></div>
+				<div id="hpDigit4" class="number"></div>
+			</div>
+
+			<div id="acNumber">
+				<div id="acDigit1" class="number"></div>
+				<div id="acDigit2" class="number"></div>
+				<div id="acDigit3" class="number"></div>
+				<div id="acDigit4" class="number"></div>
+			</div>
+
+			<div id="apBar">
+				<img id="apLight1" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight2" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight3" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight4" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight5" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight6" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight7" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight8" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight9" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+				<img id="apLight10" class="apLight" width="5" height="5" style="visibility:hidden" src="art/intrface/hlgrn.png">
+			</div>
+
+			<div id="skilldexButton"></div>
+
+			<div id="endContainer">
+				<div id="endLights"></div>
+				<div id="endTurnButton"></div>
+				<div id="endCombatButton"></div>
+			</div>
+
 </div>
+		<!-- The action menu in its own 800x600 stage after #bar: CE draws it in a window above
+		     the interface bar (gameMouseRenderActionMenuItems), so a menu near the bottom covers the HUD -->
+		<div id="menuStage" class="ui-stage">
+			<div id="itemContextMenu"></div>
+		</div>
+		<div id="combatHoverInfo" style="display:none; position:absolute; pointer-events:none; line-height:0; z-index:200;"></div>
+		<div id="worldMapContainer">
+			<!-- Worldmap is a full-screen black overlay; its own 800×600 stage -->
+			<!-- keeps the #worldMapBox + #worldMapWorld children centered.    -->
+			<div class="ui-stage">
+				<div id="worldMapBox">
+					<div id="worldMapLabels">
+						<div id="worldMapLabelsInner"></div>
+					</div>
+					<!-- CE ref: worldmap.cc WM_TOWN_LIST_SCROLL_UP/DOWN — scroll label list -->
+					<div id="wmLabelScrollUp"></div>
+					<div id="wmLabelScrollDown"></div>
+					<!-- CE ref: worldmap.cc WM_TOWN_WORLD_SWITCH_X/Y=519/439 — toggle area/world view -->
+					<div id="worldmapViewButton"></div>
+					<div id="worldMapDial"></div>
+					<!-- CE ref: worldmap.cc:6179 wmInterfaceRefreshCarStatus. wmscreen.frm (363) is
+					     the fixed screen bezel — always visible, like the dial's own frame — at
+					     WM_WINDOW_CAR_OVERLAY_X=499,Y=330. Inside it: wmglobe.frm (366) when not in
+					     car, or the animated wmcarmve.frm (433, 14 frames) at WM_WINDOW_CAR_X=514,Y=336
+					     when in car. Previously wmGlobeOverlay showed wmscreen.png directly and was
+					     hidden while driving, which both mislabeled the asset and made the bezel
+					     disappear instead of staying put with swapped content underneath it. -->
+					<div id="wmCarImage" hidden></div>
+					<div id="wmGlobeImage"></div>
+					<div id="wmScreenFrame"></div>
+					<!-- CE ref: worldmap.cc:6219 wmInterfaceRefreshCarFuel —
+					     vertical fill bar at WM_WINDOW_CAR_FUEL_BAR_X=500,Y=339, height=70px. -->
+					<div id="wmCarFuelBarTrack" hidden>
+						<div id="wmCarFuelBar"></div>
+					</div>
+					<!-- CE ref: worldmap.cc wmInterfaceRefreshDate — blit at x=487,y=12 -->
+					<div id="wmDateArea">
+						<div id="wmDay1"  class="wmDigit"></div>
+						<div id="wmDay2"  class="wmDigit"></div>
+						<div id="wmMonth"></div>
+						<div id="wmYear1" class="wmDigit"></div>
+						<div id="wmYear2" class="wmDigit"></div>
+						<div id="wmYear3" class="wmDigit"></div>
+						<div id="wmYear4" class="wmDigit"></div>
+						<div id="wmTime1" class="wmDigit"></div>
+						<div id="wmTime2" class="wmDigit"></div>
+						<div id="wmTime3" class="wmDigit"></div>
+						<div id="wmTime4" class="wmDigit"></div>
+					</div>
+				</div>
+				<div id="worldMapWorld">
+					<div id="worldmap">
+						<img id="worldmapImage" src="art/worldmap.png">
+						<div id="worldmapTarget"></div>
+						<div id="worldmapPlayer"></div>
+					</div>
+					<div id="areamap"></div>
+				</div>
+			</div>
+		</div>
+	</div>
 </body>
+
 </html>

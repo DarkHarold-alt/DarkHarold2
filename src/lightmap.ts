@@ -14,6 +14,16 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+import { world } from './state/world.js'
+import { Obj } from './object.js'
+import { fromTileNum, toTileNum } from './tile.js'
+import { hexToScreen, worldToHexBarycentric, Point } from './geometry.js'
+import { dbg } from './logger.js'
+import { Config } from './config.js'
+import { light_offsets, light_distance, obj_light_table_init, ensureLightTableInit } from './lightmap/lightTable.js'
+import { obj_adjust_light_derived } from './lightmap/lightDerived.js'
+import { obj_adjust_light_naive } from './lightmap/lightNaive.js'
+
 // Generates a lightmap for floor lighting
 
 // You should call obj_light_table_init whenever the tilemap
@@ -21,533 +31,624 @@ limitations under the License.
 //
 // obj_rebuild_all_light should be called whenever an object
 // moves or the tilemap changes.
+//
+// Per wiki/ts-split-refactor.md §15, the static table generation
+// (light_offsets, light_distance, obj_light_table_init,
+// tile_num_in_direction, the isInit flag) lives in lightmap/lightTable.ts.
 
-module Lightmap {
-    function light_reset(): void {
-        for(var i = 0; i < tile_intensity.length; i++)
-            tile_intensity[i] = 655
+function light_reset(): void {
+    tile_intensity.fill(655)
+}
+
+// Tile lightmap (Int32Array for fast .set() bulk copy)
+export let tile_intensity = new Int32Array(40000)
+light_reset()
+
+// Static (non-critter) light bake — populated by bakeStaticLight()
+export let staticTileIntensity = new Int32Array(40000)
+
+function light_subtract_from_tile(tileNum: number, intensity: number) {
+    tile_intensity[tileNum] -= intensity
+}
+
+function light_add_to_tile(tileNum: number, intensity: number) {
+    tile_intensity[tileNum] += intensity
+}
+
+function zeroArray(arr: any[]) {
+    for (let i = 0; i < arr.length; i++) {
+        arr[i] = 0
+    }
+}
+
+// obj_adjust_light(eax=obj_ptr, ebx=0, edx=0)
+// edx controls whether light is added or subtracted
+
+// posOverride: stamp the cone at this hex instead of obj.position (used by the
+//   smooth moving-light modes to place the source at a fractional/animated tile).
+// scale: multiply every applied intensity by this (0..1) so a light can be split
+//   across several tiles that sum to the full cone. Both default to no-op.
+function obj_adjust_light(obj: Obj, isSub: boolean = false, posOverride: Point | null = null, scale: number = 1): void {
+    // CE ref: object.cc:3969 bails if lightIntensity <= 0; 3973 bails if OBJECT_HIDDEN;
+    // 3977 bails if OBJECT_LIGHTING flag absent. DH2 uses visible===false as the hidden-flag
+    // equivalent; OBJECT_LIGHTING is modelled as lightIntensity > 0 (objectSetLight /
+    // _obj_turn_on_light set it exactly then). A light of distance 0 still lights its own
+    // tile, and one at or below 655 its cone too (the step goes negative) — as in CE.
+    if (obj.visible === false) {
+        return
+    }
+    if (!(obj.lightIntensity > 0)) {
+        return
     }
 
-    // Tile lightmap
-    export var tile_intensity = new Array(40000)
-    light_reset()
+    const baseModifier = isSub ? light_subtract_from_tile : light_add_to_tile
+    // Scale the APPLIED amount (not obj.lightIntensity — that would distort the
+    // cone via the −655 falloff term); this keeps the cone shape and scales its
+    // amplitude, so weighted stamps sum linearly. §player-light-smooth.
+    const lightModifier =
+        scale === 1 ? baseModifier : (tile: number, amount: number) => baseModifier(tile, Math.round(amount * scale))
 
-    var light_offsets = new Array(532)
-    zeroArray(light_offsets)
-
-    // length 36
-    var light_distance = [1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 4, 5, 6, 7, 8, 3, 4, 5,
-                          6, 7, 8, 4, 5, 6, 7, 8, 5, 6, 7, 8, 6, 7, 8, 7, 8, 8]
-
-    var isInit = false
-
-    function light_subtract_from_tile(tileNum: number, intensity: number) {
-        tile_intensity[tileNum] -= intensity
+    if (Config.engine.lightPropagationMode === 'derived') {
+        obj_adjust_light_derived(obj, lightModifier)
+        return
     }
 
-    function light_add_to_tile(tileNum: number, intensity: number) {
-        tile_intensity[tileNum] += intensity
+    if (Config.engine.lightPropagationMode === 'naive') {
+        obj_adjust_light_naive(obj, lightModifier)
+        return
     }
 
-    function zeroArray(arr: any[]) {
-        for(var i = 0; i < arr.length; i++)
-            arr[i] = 0
+    const pos = posOverride ?? obj.position
+
+    const srcTile = toTileNum(pos)
+    if (srcTile < 0 || srcTile >= 40000) {
+        return
+    } // off-grid override → skip
+    lightModifier(srcTile, obj.lightIntensity)
+
+    obj.lightIntensity = Math.min(obj.lightIntensity, 65536)
+    if (obj.lightRadius > 8) {
+        obj.lightRadius = 8 // CE object.cc _obj_adjust_light
     }
 
-    // obj_adjust_light(eax=obj_ptr, ebx=0, edx=0)
-    // edx controls whether light is added or subtracted
+    ensureLightTableInit()
 
-    function obj_adjust_light(obj: Obj, isSub: boolean=false) {
-        var pos = obj.position
-        var lightModifier = isSub ? light_subtract_from_tile : light_add_to_tile
+    let edx: any, eax
+    edx = (pos.x % 2) * 3 * 32
+    eax = edx * 9
+    //var lightOffsetsStart = light_offsets + eax // so &light_offsets[eax/4|0], we'd use an index here
+    const lightOffsetsStart = eax // starting offset into light_offsets
 
-        lightModifier(toTileNum(obj.position), obj.lightIntensity)
+    const light_per_dist = /* obj.lightIntensity - */ ((obj.lightIntensity - 655) / (obj.lightRadius + 1)) | 0
 
-        obj.lightIntensity = Math.min(obj.lightIntensity, 65536)
+    const stackArray = new Array(36)
+    let light = obj.lightIntensity
 
-        if(!isInit) {
-            // init
-            console.log("initializing light tables")
-            obj_light_table_init()
-            isInit = true
-        }
+    light -= light_per_dist
+    stackArray[0] = light
 
-        var edx: any, eax
-        edx = (pos.x%2)*3 * 32
-        eax = edx*9
-        //var lightOffsetsStart = light_offsets + eax // so &light_offsets[eax/4|0], we'd use an index here
-        var lightOffsetsStart = eax // starting offset into light_offsets
+    light -= light_per_dist
+    stackArray[(4 / 4) | 0] = light
+    stackArray[(32 / 4) | 0] = light
 
-        var light_per_dist = /* obj.lightIntensity - */ (((obj.lightIntensity - 655) / (obj.lightRadius+1)) | 0)
+    light -= light_per_dist
+    stackArray[(8 / 4) | 0] = light
+    stackArray[(36 / 4) | 0] = light
+    stackArray[(60 / 4) | 0] = light
 
-        //console.log("light per dist: %d", light_per_dist)
+    light -= light_per_dist
+    stackArray[(12 / 4) | 0] = light
+    stackArray[(40 / 4) | 0] = light
+    stackArray[(64 / 4) | 0] = light
+    stackArray[(84 / 4) | 0] = light
 
-        var stackArray = new Array(36)
-        var light = obj.lightIntensity
+    light -= light_per_dist
+    stackArray[(16 / 4) | 0] = light
+    stackArray[(44 / 4) | 0] = light
+    stackArray[(68 / 4) | 0] = light
+    stackArray[(88 / 4) | 0] = light
+    stackArray[(104 / 4) | 0] = light
 
-        light -= light_per_dist
-        stackArray[0] = light
+    light -= light_per_dist
+    stackArray[(20 / 4) | 0] = light
+    stackArray[(48 / 4) | 0] = light
+    stackArray[(72 / 4) | 0] = light
+    stackArray[(92 / 4) | 0] = light
+    stackArray[(108 / 4) | 0] = light
+    stackArray[(120 / 4) | 0] = light
 
-        light -= light_per_dist
-        stackArray[4/4|0] = light
-        stackArray[32/4|0] = light
+    light -= light_per_dist
+    stackArray[(24 / 4) | 0] = light
+    stackArray[(52 / 4) | 0] = light
+    stackArray[(76 / 4) | 0] = light
+    stackArray[(96 / 4) | 0] = light
+    stackArray[(112 / 4) | 0] = light
+    stackArray[(124 / 4) | 0] = light
+    stackArray[(132 / 4) | 0] = light
 
-        light -= light_per_dist
-        stackArray[8/4|0] = light
-        stackArray[36/4|0] = light
-        stackArray[60/4|0] = light
+    light -= light_per_dist
+    stackArray[(28 / 4) | 0] = light
+    stackArray[(56 / 4) | 0] = light
+    stackArray[(80 / 4) | 0] = light
+    stackArray[(100 / 4) | 0] = light
+    stackArray[(116 / 4) | 0] = light
+    stackArray[(128 / 4) | 0] = light
+    stackArray[(136 / 4) | 0] = light
+    stackArray[(140 / 4) | 0] = light
 
-        light -= light_per_dist
-        stackArray[12/4|0] = light
-        stackArray[40/4|0] = light
-        stackArray[64/4|0] = light
-        stackArray[84/4|0] = light
+    const _light_blocked = new Array(36 * 6) // XXX: Is this the exact size?
 
-        light -= light_per_dist
-        stackArray[16/4|0] = light
-        stackArray[44/4|0] = light
-        stackArray[68/4|0] = light
-        stackArray[88/4|0] = light
-        stackArray[104/4|0] = light
+    // zero arrays
+    zeroArray(_light_blocked)
 
-        light -= light_per_dist
-        stackArray[20/4|0] = light
-        stackArray[48/4|0] = light
-        stackArray[72/4|0] = light
-        stackArray[92/4|0] = light
-        stackArray[108/4|0] = light
-        stackArray[120/4|0] = light
+    let isLightBlocked // var_C
 
-        light -= light_per_dist
-        stackArray[24/4|0] = light
-        stackArray[52/4|0] = light
-        stackArray[76/4|0] = light
-        stackArray[96/4|0] = light
-        stackArray[112/4|0] = light
-        stackArray[124/4|0] = light
-        stackArray[132/4|0] = light
+    function light_blocked(index: number) {
+        return _light_blocked[index]
+    }
 
-        light -= light_per_dist
-        stackArray[28/4|0] = light
-        stackArray[56/4|0] = light
-        stackArray[80/4|0] = light
-        stackArray[100/4|0] = light
-        stackArray[116/4|0] = light
-        stackArray[128/4|0] = light
-        stackArray[136/4|0] = light
-        stackArray[140/4|0] = light
+    for (let i = 0; i < 36; i++) {
+        if (obj.lightRadius >= light_distance[i]) {
+            let v26, v27, v28, v29, v30, v31, v32, v33, v34 // temporaries
 
-        var _light_blocked = new Array(36*6) // XXX: Is this the exact size?
+            for (let dir = 0; dir < 6; dir++) {
+                const nextDir = (dir + 1) % 6
 
-        // zero arrays
-        zeroArray(_light_blocked)
+                switch (i) {
+                    case 0:
+                        isLightBlocked = 0
+                        break
+                    case 1:
+                        isLightBlocked = light_blocked(36 * dir)
+                        break
+                    case 2:
+                        isLightBlocked = light_blocked(36 * dir + 1)
+                        break
+                    case 3:
+                        isLightBlocked = light_blocked(36 * dir + 2)
+                        break
+                    case 4:
+                        isLightBlocked = light_blocked(36 * dir + 3)
+                        break
+                    case 5:
+                        isLightBlocked = light_blocked(36 * dir + 4)
+                        break
+                    case 6:
+                        isLightBlocked = light_blocked(36 * dir + 5)
+                        break
+                    case 7:
+                        isLightBlocked = light_blocked(36 * dir + 6)
+                        break
+                    case 8:
+                        isLightBlocked = light_blocked(36 * nextDir) & light_blocked(36 * dir)
+                        break
+                    case 9:
+                        isLightBlocked = light_blocked(36 * dir + 1) & light_blocked(36 * dir + 8)
+                        break
+                    case 10:
+                        isLightBlocked = light_blocked(36 * dir + 2) & light_blocked(36 * dir + 9)
+                        break
+                    case 11:
+                        isLightBlocked = light_blocked(36 * dir + 3) & light_blocked(36 * dir + 10)
+                        break
+                    case 12:
+                        isLightBlocked = light_blocked(36 * dir + 4) & light_blocked(36 * dir + 11)
+                        break
+                    case 13:
+                        isLightBlocked = light_blocked(36 * dir + 5) & light_blocked(36 * dir + 12)
+                        break
+                    case 14:
+                        isLightBlocked = light_blocked(36 * dir + 6) & light_blocked(36 * dir + 13)
+                        break
+                    case 15:
+                        isLightBlocked = light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8)
+                        break
+                    case 16:
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 15) & light_blocked(36 * dir + 9)) | light_blocked(36 * dir + 8)
+                        break
+                    case 17:
+                        v26 = light_blocked(36 * dir + 10) | light_blocked(36 * dir + 9)
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 9) &
+                                (light_blocked(36 * dir + 15) | light_blocked(36 * dir + 10))) |
+                            (light_blocked(36 * dir + 16) & v26) |
+                            (v26 & light_blocked(36 * dir + 8))
+                        break
+                    case 18:
+                        isLightBlocked =
+                            ((light_blocked(36 * dir + 11) |
+                                light_blocked(36 * dir + 10) |
+                                light_blocked(36 * dir + 9) |
+                                light_blocked(36 * dir)) &
+                                light_blocked(36 * dir + 17)) |
+                            light_blocked(36 * dir + 9) |
+                            (light_blocked(36 * dir + 16) & light_blocked(36 * dir + 10))
+                        break
+                    case 19:
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 18) & light_blocked(36 * dir + 12)) |
+                            light_blocked(36 * dir + 10) |
+                            light_blocked(36 * dir + 9) |
+                            ((light_blocked(36 * dir + 18) | light_blocked(36 * dir + 17)) &
+                                light_blocked(36 * dir + 11))
+                        break
+                    case 20:
+                        v27 = light_blocked(36 * dir + 12) | light_blocked(36 * dir + 11) | light_blocked(36 * dir + 2)
+                        isLightBlocked =
+                            ((light_blocked(36 * dir + 19) |
+                                light_blocked(36 * dir + 18) |
+                                light_blocked(36 * dir + 17) |
+                                light_blocked(36 * dir + 16)) &
+                                light_blocked(36 * dir + 11)) |
+                            (v27 & light_blocked(36 * dir + 8)) |
+                            (light_blocked(36 * dir + 9) & v27) |
+                            light_blocked(36 * dir + 10)
+                        break
+                    case 21:
+                        isLightBlocked =
+                            (light_blocked(36 * nextDir + 2) & light_blocked(36 * dir + 15)) |
+                            (light_blocked(36 * dir + 8) & light_blocked(36 * nextDir + 1))
+                        break
+                    case 22:
+                        isLightBlocked =
+                            ((light_blocked(36 * dir + 21) | light_blocked(36 * dir + 15)) &
+                                light_blocked(36 * dir + 16)) |
+                            (light_blocked(36 * dir + 15) &
+                                (light_blocked(36 * dir + 21) | light_blocked(36 * dir + 9))) |
+                            ((light_blocked(36 * dir + 21) |
+                                light_blocked(36 * dir + 15) |
+                                light_blocked(36 * nextDir + 1)) &
+                                light_blocked(36 * dir + 8))
+                        break
+                    case 23:
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 22) & light_blocked(36 * dir + 17)) |
+                            (light_blocked(36 * dir + 15) & light_blocked(36 * dir + 9)) |
+                            light_blocked(36 * dir + 3) |
+                            light_blocked(36 * dir + 16)
+                        break
+                    case 24:
+                        v28 = light_blocked(36 * dir + 23)
+                        isLightBlocked =
+                            (v28 & light_blocked(36 * dir + 18)) |
+                            (light_blocked(36 * dir + 17) &
+                                (v28 | light_blocked(36 * dir + 22) | light_blocked(36 * dir + 15))) |
+                            light_blocked(36 * dir + 8) |
+                            (light_blocked(36 * dir + 9) &
+                                (light_blocked(36 * dir + 23) |
+                                    light_blocked(36 * dir + 16) |
+                                    light_blocked(36 * dir + 15))) |
+                            ((light_blocked(36 * dir + 18) |
+                                light_blocked(36 * dir + 17) |
+                                light_blocked(36 * dir + 10) |
+                                light_blocked(36 * dir + 9) |
+                                light_blocked(36 * dir)) &
+                                light_blocked(36 * dir + 16))
+                        break
+                    case 25:
+                        v29 = light_blocked(36 * dir + 16) | light_blocked(36 * dir + 8)
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 24) & (light_blocked(36 * dir + 19) | light_blocked(36 * dir))) |
+                            (light_blocked(36 * dir + 18) &
+                                (light_blocked(36 * dir + 24) | light_blocked(36 * dir + 23) | v29)) |
+                            light_blocked(36 * dir + 17) |
+                            (light_blocked(36 * dir + 10) &
+                                (light_blocked(36 * dir + 24) | v29 | light_blocked(36 * dir + 17))) |
+                            (light_blocked(36 * dir + 1) & light_blocked(36 * dir + 8)) |
+                            ((light_blocked(36 * dir + 24) |
+                                light_blocked(36 * dir + 23) |
+                                light_blocked(36 * dir + 16) |
+                                light_blocked(36 * dir + 15) |
+                                light_blocked(36 * dir + 8)) &
+                                light_blocked(36 * dir + 9))
+                        break
+                    case 26:
+                        isLightBlocked =
+                            (light_blocked(36 * nextDir + 3) & light_blocked(36 * dir + 21)) |
+                            (light_blocked(36 * dir + 8) & light_blocked(36 * nextDir + 1)) |
+                            (light_blocked(36 * nextDir + 2) & light_blocked(36 * dir + 15))
+                        break
+                    case 27:
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 21) &
+                                (light_blocked(36 * dir + 16) | light_blocked(36 * dir + 8))) |
+                            light_blocked(36 * dir + 15) |
+                            (light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8)) |
+                            ((light_blocked(36 * dir + 26) |
+                                light_blocked(36 * dir + 21) |
+                                light_blocked(36 * dir + 15) |
+                                light_blocked(36 * nextDir)) &
+                                light_blocked(36 * dir + 22))
+                        break
+                    case 28:
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 27) & light_blocked(36 * dir + 23)) |
+                            (light_blocked(36 * dir + 22) &
+                                (light_blocked(36 * dir + 23) |
+                                    light_blocked(36 * dir + 17) |
+                                    light_blocked(36 * dir + 9))) |
+                            (light_blocked(36 * dir + 16) &
+                                (light_blocked(36 * dir + 27) |
+                                    light_blocked(36 * dir + 22) |
+                                    light_blocked(36 * dir + 21) |
+                                    light_blocked(36 * nextDir))) |
+                            light_blocked(36 * dir + 8) |
+                            (light_blocked(36 * dir + 15) &
+                                (light_blocked(36 * dir + 23) |
+                                    light_blocked(36 * dir + 16) |
+                                    light_blocked(36 * dir + 9)))
+                        break
+                    case 29:
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 28) & light_blocked(36 * dir + 24)) |
+                            (light_blocked(36 * dir + 22) & light_blocked(36 * dir + 17)) |
+                            (light_blocked(36 * dir + 15) & light_blocked(36 * dir + 9)) |
+                            light_blocked(36 * dir + 16) |
+                            light_blocked(36 * dir + 8) |
+                            light_blocked(36 * dir + 23)
+                        break
+                    case 30:
+                        isLightBlocked =
+                            (light_blocked(36 * nextDir + 4) & light_blocked(36 * dir + 26)) |
+                            (light_blocked(36 * nextDir + 2) & light_blocked(36 * dir + 15)) |
+                            (light_blocked(36 * dir + 8) & light_blocked(36 * nextDir + 1)) |
+                            (light_blocked(36 * nextDir + 3) & light_blocked(36 * dir + 21))
+                        break
+                    case 31:
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 30) & light_blocked(36 * dir + 27)) |
+                            (light_blocked(36 * dir + 26) &
+                                (light_blocked(36 * dir + 27) |
+                                    light_blocked(36 * dir + 22) |
+                                    light_blocked(36 * dir + 8))) |
+                            light_blocked(36 * dir + 15) |
+                            (light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8)) |
+                            light_blocked(36 * dir + 21)
+                        break
+                    case 32:
+                        // XXX: v30 here could be lightOffsetsStart, but that is unlikely
+                        v30 =
+                            (light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8)) |
+                            ((light_blocked(36 * dir + 28) |
+                                light_blocked(36 * dir + 23) |
+                                light_blocked(36 * dir + 16) |
+                                light_blocked(36 * dir + 9) |
+                                light_blocked(36 * dir + 8)) &
+                                light_blocked(36 * dir + 15))
+                        v31 = light_blocked(36 * dir + 16) | light_blocked(36 * dir + 8)
+                        isLightBlocked =
+                            (light_blocked(36 * dir + 28) & (light_blocked(36 * dir + 31) | light_blocked(36 * dir))) |
+                            (light_blocked(36 * dir + 27) &
+                                (light_blocked(36 * dir + 28) | light_blocked(36 * dir + 23) | v31)) |
+                            light_blocked(36 * dir + 22) |
+                            v30 |
+                            (light_blocked(36 * dir + 21) & (v31 | light_blocked(36 * dir + 28)))
+                        break
+                    case 33:
+                        v32 = 36 * nextDir
+                        isLightBlocked =
+                            (light_blocked(v32 + 5) & light_blocked(36 * dir + 30)) |
+                            (light_blocked(v32 + 3) & light_blocked(36 * dir + 21)) |
+                            (light_blocked(v32 + 2) & light_blocked(36 * dir + 15)) |
+                            (light_blocked(v32 + 1) & light_blocked(36 * dir + 8)) |
+                            (light_blocked(v32 + 4) & light_blocked(36 * dir + 26))
+                        break
+                    case 34:
+                        v33 =
+                            light_blocked(36 * dir + 30) |
+                            light_blocked(36 * dir + 26) |
+                            light_blocked(36 * nextDir + 2)
+                        isLightBlocked =
+                            ((light_blocked(36 * dir + 31) |
+                                light_blocked(36 * dir + 27) |
+                                light_blocked(36 * dir + 22) |
+                                light_blocked(36 * dir + 16)) &
+                                light_blocked(36 * dir + 26)) |
+                            light_blocked(36 * dir + 21) |
+                            (light_blocked(36 * dir + 15) & v33) |
+                            (v33 & light_blocked(36 * dir + 8))
+                        break
+                    case 35:
+                        v34 = 36 * nextDir
+                        isLightBlocked =
+                            (light_blocked(v34 + 6) & light_blocked(36 * dir + 33)) |
+                            (light_blocked(v34 + 4) & light_blocked(36 * dir + 26)) |
+                            (light_blocked(v34 + 3) & light_blocked(36 * dir + 21)) |
+                            (light_blocked(v34 + 2) & light_blocked(36 * dir + 15)) |
+                            (light_blocked(36 * dir + 8) & light_blocked(v34 + 1)) |
+                            (light_blocked(v34 + 5) & light_blocked(36 * dir + 30))
+                        break
+                }
 
-        var isLightBlocked // var_C
+                if (isLightBlocked === 0) {
+                    // loc_4A7500:
+                    const nextTile = toTileNum(pos) + light_offsets[((lightOffsetsStart / 4) | 0) + 36 * dir + i]
 
-        function light_blocked(index: number) {
-            return _light_blocked[index];
-        }
-
-        for(var i = 0; i < 36; i++) {
-            if(obj.lightRadius >= light_distance[i]) {
-                var v26, v27, v28, v29, v30, v31, v32, v33, v34 // temporaries
-
-                for(var dir = 0; dir < 6; dir++) {
-                    var nextDir = (dir + 1) % 6
-
-                    switch(i) {
-                        case 0:
-                          isLightBlocked = 0;
-                          break;
-                        case 1:
-                          isLightBlocked = light_blocked(36 * dir);
-                          break
-                        case 2:
-                          isLightBlocked = light_blocked(36 * dir + 1);
-                          break
-                        case 3:
-                          isLightBlocked = light_blocked(36 * dir + 2);
-                          break
-                        case 4:
-                          isLightBlocked = light_blocked(36 * dir + 3);
-                          break
-                        case 5:
-                          isLightBlocked = light_blocked(36 * dir + 4);
-                          break
-                        case 6:
-                          isLightBlocked = light_blocked(36 * dir + 5);
-                          break
-                        case 7:
-                          isLightBlocked = light_blocked(36 * dir + 6);
-                          break
-                        case 8:
-                          isLightBlocked = light_blocked(36 * nextDir) & light_blocked(36 * dir);
-                          break
-                        case 9:
-                          isLightBlocked = light_blocked(36 * dir + 1) & light_blocked(36 * dir + 8);
-                          break
-                        case 10:
-                          isLightBlocked = light_blocked(36 * dir + 2) & light_blocked(36 * dir + 9);
-                          break
-                        case 11:
-                          isLightBlocked = light_blocked(36 * dir + 3) & light_blocked(36 * dir + 10);
-                          break
-                        case 12:
-                          isLightBlocked = light_blocked(36 * dir + 4) & light_blocked(36 * dir + 11);
-                          break
-                        case 13:
-                          isLightBlocked = light_blocked(36 * dir + 5) & light_blocked(36 * dir + 12);
-                          break
-                        case 14:
-                          isLightBlocked = light_blocked(36 * dir + 6) & light_blocked(36 * dir + 13);
-                          break
-                        case 15:
-                          isLightBlocked = light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8);
-                          break
-                        case 16:
-                          isLightBlocked = light_blocked(36 * dir + 15) & light_blocked(36 * dir + 9) | light_blocked(36 * dir + 8);
-                          break;
-                        case 17:
-                          v26 = light_blocked(36 * dir + 10) | light_blocked(36 * dir + 9);
-                          isLightBlocked = light_blocked(36 * dir + 9) & (light_blocked(36 * dir + 15) | light_blocked(36 * dir + 10)) | light_blocked(36 * dir + 16) & v26 | v26 & light_blocked(36 * dir + 8);
-                          break;
-                        case 18:
-                          isLightBlocked = (light_blocked(36 * dir + 11) | light_blocked(36 * dir + 10) | light_blocked(36 * dir + 9) | light_blocked(36 * dir)) & light_blocked(36 * dir + 17) | light_blocked(36 * dir + 9) | light_blocked(36 * dir + 16) & light_blocked(36 * dir + 10);
-                          break;
-                        case 19:
-                          isLightBlocked = light_blocked(36 * dir + 18) & light_blocked(36 * dir + 12) | light_blocked(36 * dir + 10) | light_blocked(36 * dir + 9) | (light_blocked(36 * dir + 18) | light_blocked(36 * dir + 17)) & light_blocked(36 * dir + 11);
-                          break;
-                        case 20:
-                          v27 = light_blocked(36 * dir + 12) | light_blocked(36 * dir + 11) | light_blocked(36 * dir + 2);
-                          isLightBlocked = (light_blocked(36 * dir + 19) | light_blocked(36 * dir + 18) | light_blocked(36 * dir + 17) | light_blocked(36 * dir + 16)) & light_blocked(36 * dir + 11) | v27 & light_blocked(36 * dir + 8) | light_blocked(36 * dir + 9) & v27 | light_blocked(36 * dir + 10);
-                          break;
-                        case 21:
-                          isLightBlocked = light_blocked(36 * nextDir + 2) & light_blocked(36 * dir + 15) | light_blocked(36 * dir + 8) & light_blocked(36 * nextDir + 1);
-                          break;
-                        case 22:
-                          isLightBlocked = (light_blocked(36 * dir + 21) | light_blocked(36 * dir + 15)) & light_blocked(36 * dir + 16) | light_blocked(36 * dir + 15) & (light_blocked(36 * dir + 21) | light_blocked(36 * dir + 9)) | (light_blocked(36 * dir + 21) | light_blocked(36 * dir + 15) | light_blocked(36 * nextDir + 1)) & light_blocked(36 * dir + 8);
-                          break;
-                        case 23:
-                          isLightBlocked = light_blocked(36 * dir + 22) & light_blocked(36 * dir + 17) | light_blocked(36 * dir + 15) & light_blocked(36 * dir + 9) | light_blocked(36 * dir + 3) | light_blocked(36 * dir + 16);
-                          break;
-                        case 24:
-                          v28 = light_blocked(36 * dir + 23);
-                          isLightBlocked = v28 & light_blocked(36 * dir + 18) | light_blocked(36 * dir + 17) & (v28 | light_blocked(36 * dir + 22) | light_blocked(36 * dir + 15)) | light_blocked(36 * dir + 8) | light_blocked(36 * dir + 9) & (light_blocked(36 * dir + 23) | light_blocked(36 * dir + 16) | light_blocked(36 * dir + 15)) | (light_blocked(36 * dir + 18) | light_blocked(36 * dir + 17) | light_blocked(36 * dir + 10) | light_blocked(36 * dir + 9) | light_blocked(36 * dir)) & light_blocked(36 * dir + 16);
-                          break;
-                        case 25:
-                          v29 = light_blocked(36 * dir + 16) | light_blocked(36 * dir + 8);
-                          isLightBlocked = light_blocked(36 * dir + 24) & (light_blocked(36 * dir + 19) | light_blocked(36 * dir)) | light_blocked(36 * dir + 18) & (light_blocked(36 * dir + 24) | light_blocked(36 * dir + 23) | v29) | light_blocked(36 * dir + 17) | light_blocked(36 * dir + 10) & (light_blocked(36 * dir + 24) | v29 | light_blocked(36 * dir + 17)) | light_blocked(36 * dir + 1) & light_blocked(36 * dir + 8) | (light_blocked(36 * dir + 24) | light_blocked(36 * dir + 23) | light_blocked(36 * dir + 16) | light_blocked(36 * dir + 15) | light_blocked(36 * dir + 8)) & light_blocked(36 * dir + 9);
-                          break;
-                        case 26:
-                          isLightBlocked = light_blocked(36 * nextDir + 3) & light_blocked(36 * dir + 21) | light_blocked(36 * dir + 8) & light_blocked(36 * nextDir + 1) | light_blocked(36 * nextDir + 2) & light_blocked(36 * dir + 15);
-                          break;
-                        case 27:
-                          isLightBlocked = light_blocked(36 * dir + 21) & (light_blocked(36 * dir + 16) | light_blocked(36 * dir + 8)) | light_blocked(36 * dir + 15) | light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8) | (light_blocked(36 * dir + 26) | light_blocked(36 * dir + 21) | light_blocked(36 * dir + 15) | light_blocked(36 * nextDir)) & light_blocked(36 * dir + 22);
-                          break;
-                        case 28:
-                          isLightBlocked = light_blocked(36 * dir + 27) & light_blocked(36 * dir + 23) | light_blocked(36 * dir + 22) & (light_blocked(36 * dir + 23) | light_blocked(36 * dir + 17) | light_blocked(36 * dir + 9)) | light_blocked(36 * dir + 16) & (light_blocked(36 * dir + 27) | light_blocked(36 * dir + 22) | light_blocked(36 * dir + 21) | light_blocked(36 * nextDir)) | light_blocked(36 * dir + 8) | light_blocked(36 * dir + 15) & (light_blocked(36 * dir + 23) | light_blocked(36 * dir + 16) | light_blocked(36 * dir + 9));
-                          break;
-                        case 29:
-                          isLightBlocked = light_blocked(36 * dir + 28) & light_blocked(36 * dir + 24) | light_blocked(36 * dir + 22) & light_blocked(36 * dir + 17) | light_blocked(36 * dir + 15) & light_blocked(36 * dir + 9) | light_blocked(36 * dir + 16) | light_blocked(36 * dir + 8) | light_blocked(36 * dir + 23);
-                          break;
-                        case 30:
-                          isLightBlocked = light_blocked(36 * nextDir + 4) & light_blocked(36 * dir + 26) | light_blocked(36 * nextDir + 2) & light_blocked(36 * dir + 15) | light_blocked(36 * dir + 8) & light_blocked(36 * nextDir + 1) | light_blocked(36 * nextDir + 3) & light_blocked(36 * dir + 21);
-                          break;
-                        case 31:
-                          isLightBlocked = light_blocked(36 * dir + 30) & light_blocked(36 * dir + 27) | light_blocked(36 * dir + 26) & (light_blocked(36 * dir + 27) | light_blocked(36 * dir + 22) | light_blocked(36 * dir + 8)) | light_blocked(36 * dir + 15) | light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8) | light_blocked(36 * dir + 21);
-                          break;
-                        case 32:
-                          // XXX: v30 here could be lightOffsetsStart, but that is unlikely
-                          v30 = light_blocked(36 * nextDir + 1) & light_blocked(36 * dir + 8) | (light_blocked(36 * dir + 28) | light_blocked(36 * dir + 23) | light_blocked(36 * dir + 16) | light_blocked(36 * dir + 9) | light_blocked(36 * dir + 8)) & light_blocked(36 * dir + 15);
-                          v31 = light_blocked(36 * dir + 16) | light_blocked(36 * dir + 8);
-                          isLightBlocked = light_blocked(36 * dir + 28) & (light_blocked(36 * dir + 31) | light_blocked(36 * dir)) | light_blocked(36 * dir + 27) & (light_blocked(36 * dir + 28) | light_blocked(36 * dir + 23) | v31) | light_blocked(36 * dir + 22) | v30 | light_blocked(36 * dir + 21) & (v31 | light_blocked(36 * dir + 28));
-                          break;
-                        case 33:
-                          v32 = 36 * nextDir;
-                          isLightBlocked = light_blocked(v32 + 5) & light_blocked(36 * dir + 30) | light_blocked(v32 + 3) & light_blocked(36 * dir + 21) | light_blocked(v32 + 2) & light_blocked(36 * dir + 15) | light_blocked(v32 + 1) & light_blocked(36 * dir + 8) | light_blocked(v32 + 4) & light_blocked(36 * dir + 26);
-                          break;
-                        case 34:
-                          v33 = light_blocked(36 * dir + 30) | light_blocked(36 * dir + 26) | light_blocked(36 * nextDir + 2);
-                          isLightBlocked = (light_blocked(36 * dir + 31) | light_blocked(36 * dir + 27) | light_blocked(36 * dir + 22) | light_blocked(36 * dir + 16)) & light_blocked(36 * dir + 26) | light_blocked(36 * dir + 21) | light_blocked(36 * dir + 15) & v33 | v33 & light_blocked(36 * dir + 8);
-                          break;
-                        case 35:
-                          v34 = 36 * nextDir;
-                          isLightBlocked = light_blocked(v34 + 6) & light_blocked(36 * dir + 33) | light_blocked(v34 + 4) & light_blocked(36 * dir + 26) | light_blocked(v34 + 3) & light_blocked(36 * dir + 21) | light_blocked(v34 + 2) & light_blocked(36 * dir + 15) | light_blocked(36 * dir + 8) & light_blocked(v34 + 1) | light_blocked(v34 + 5) & light_blocked(36 * dir + 30);
-                          break;
-                    }
-
-                    if(isLightBlocked === 0) {
-                        // loc_4A7500:
-                        var nextTile = toTileNum(obj.position) + light_offsets[(lightOffsetsStart/4|0) + 36 * dir + i]
-
-                        if(nextTile > 0 && nextTile < 40000) { // nextTile is within valid tile range
-                            var edi = 1
-                            // for each object at position nextTile
-                            var objs = objectsAtPosition(fromTileNum(nextTile))
-                            for(var objsN = 0; objsN < objs.length; objsN++) {
-                                var curObj = objs[objsN]
-                                if(!curObj.pro) // XXX: why wouldn't an object have pro?
-                                    continue
-
-                                // if(curObj+24h & 1 === 0) { continue }
-                                if((curObj.flags & 1) !== 0) { // internal flag?
-                                    console.log("continue (%s)", curObj.flags.toString(16))
-                                    continue
-                                }
-
-                                // LightThru flag isn't set -> blocked
-                                isLightBlocked =  (curObj.flags & 0x20000000 /* LightThru */) ? 0 : 1
-
-                                // ebx = (curObj+20h) & 0x0F000000 >> 24
-                                if(curObj.type === "wall") {
-                                    //console.log("obj flags: " + curObj.flags.toString(16))
-                                    if(!(curObj.flags & 8)) { // Flat flag?
-                                        //proto_ptr(*(v37 + 100), &v43, 3, v11);
-                                        //var flags = (pro+24)
-                                        var flags = curObj.pro.flags // XXX: flags directly from PRO?
-                                        //console.log("pro flags: " + flags.toString(16))
-                                        if(flags & 0x8000000 || flags & 0x40000000) {
-                                            if(dir != 4 && dir != 5 && (dir || i >= 8) && (dir != 3 || i <= 15))
-                                                edi = 0
-                                        }
-                                        else if(flags & 0x10000000) {
-                                            if(dir && dir != 5)
-                                                edi = 0
-                                        }
-                                        else if(flags & 0x20000000) {
-                                            if(dir && dir != 1 && dir != 4 && dir != 5 && (dir != 3 || i <= 15))
-                                                edi = 0
-                                        }
-                                        else if(dir && dir != 1 && (dir != 5 || i <= 7)) {
-                                            edi = 0
-                                        }
-                                    }
-                                }
-                                // XXX: Is this just an elevation check?
-                                /*else { // TODO: check logic
-                                    if(edx !== 0) { // XXX: what is edx?
-                                        if(dir >= 2) {
-                                            if(dir === 3) {
-                                                edi = 0
-                                            }
-                                        }
-                                        else if(dir === 1)
-                                            edi = 0
-                                    }
-                                }*/
+                    if (nextTile >= 0 && nextTile < 40000) {
+                        // CE hexGridTileIsValid
+                        let edi = 1
+                        // for each object at position nextTile
+                        const objs = world.gMap!.objectsAtPosition(fromTileNum(nextTile))
+                        for (let objsN = 0; objsN < objs.length; objsN++) {
+                            const curObj = objs[objsN]
+                            if (!curObj.pro)
+                            // XXX: why wouldn't an object have pro?
+                            {
+                                continue
                             }
 
-                            if(edi !== 0) {
-                                var lightAdjustment = stackArray[i]
-                                // eax = 0 // should be set to obj+28h, aka elevation (we don't take elevation into account so we don't need this)
-                                lightModifier(nextTile, lightAdjustment)
+                            // if(curObj+24h & 1 === 0) { continue }
+                            if ((curObj.flags & 1) !== 0) {
+                                // internal flag?
+                                dbg('lighting', 'continue (%s)', curObj.flags.toString(16))
+                                continue
+                            }
 
+                            // LightThru flag isn't set -> blocked
+                            isLightBlocked = curObj.flags & 0x20000000 /* LightThru */ ? 0 : 1
+
+                            // ebx = (curObj+20h) & 0x0F000000 >> 24
+                            if (curObj.type === 'wall') {
+                                if (!(curObj.flags & 8)) {
+                                    // Flat flag? (OBJECT_FLAT, object.cc:4553)
+                                    // Wall ORIENTATION bits live in the wall proto's extendedFlags
+                                    // (flags_ext), NOT the common PRO header `flags`. CE reads
+                                    // proto->wall.extendedFlags here (object.cc:4556); DH2 stores
+                                    // it at pro.extra.extendedFlags (tools/proto.py readWall) — the
+                                    // same field the egg occlusion reads. Reading pro.flags meant
+                                    // every wall fell through to the default (else) branch, giving
+                                    // the wrong occlusion for W-E walls (light-bleed stripes) while
+                                    // NW-SE walls happened to match the default. See wiki/known_bugs
+                                    // LD11 / wiki/extended_flags.md §4.
+                                    const flags = curObj.pro.extra?.extendedFlags ?? 0
+                                    if (flags & 0x8000000 || flags & 0x40000000) {
+                                        if (dir !== 4 && dir !== 5 && (dir || i >= 8) && (dir !== 3 || i <= 15)) {
+                                            edi = 0
+                                        }
+                                    } else if (flags & 0x10000000) {
+                                        if (dir && dir !== 5) {
+                                            edi = 0
+                                        }
+                                    } else if (flags & 0x20000000) {
+                                        if (dir && dir !== 1 && dir !== 4 && dir !== 5 && (dir !== 3 || i <= 15)) {
+                                            edi = 0
+                                        }
+                                    } else if (dir && dir !== 1 && (dir !== 5 || i <= 7)) {
+                                        edi = 0
+                                    }
+                                }
+                            }
+                            // CE object.cc _obj_adjust_light: an opaque non-wall object isn't lit
+                            // from the E, SE and SW directions (rotations 1..3).
+                            else if (isLightBlocked && dir >= 1 && dir <= 3) {
+                                edi = 0
+                            }
+                            // CE: the first opaque object on the tile decides (break)
+                            if (isLightBlocked) {
+                                break
                             }
                         }
+
+                        if (edi !== 0) {
+                            const lightAdjustment = stackArray[i]
+                            // eax = 0 // should be set to obj+28h, aka elevation (we don't take elevation into account so we don't need this)
+                            lightModifier(nextTile, lightAdjustment)
+                        }
                     }
-
-                    _light_blocked[36 * dir + i] = isLightBlocked
-                }
-            }
-        }
-
-        return tile_intensity
-    }
-
-    export function obj_light_table_init(): void {
-        setCenterTile()
-        //var centerTile_: Point = centerTile()
-
-        // should we use the center tile at all?
-        var edi = toTileNum(tile_center)
-        var edx = edi & 1
-        var eax = edx*4
-        eax -= edx
-        eax <<= 5
-        edx = eax
-        eax <<= 3
-        var ecx = 0
-        eax += edx
-
-        var v2c = ecx
-        var v54 = eax
-        var v48
-        var ebx, ebp, esi, v3c, v40, v50, v20, v24, lightOffsetsStart, v58
-        var v44, v4c, v38, v34, v28, v1c, v28
-
-        do {
-            eax = v54
-            edx = v2c
-            edx++
-            v48 = eax
-            eax = edx
-            edx = eax % 6
-            //eax = eax / 6 | 0
-            ebp = 0
-            esi = 8
-
-            v3c = ebp
-            v40 = esi
-            v50 = edx
-
-            do {
-                ebx = v3c
-                edx = v50
-                eax = edi
-                eax = tile_num_in_direction(eax, edx, ebx) // ?
-
-                esi = ebp*4
-                v24 = eax
-                eax = v40
-                ecx = 0
-                v20 = eax
-                eax = v48
-                edx = v40
-                esi += eax
-
-                if(edx > 0) {
-                    do {
-                        edx = v2c
-                        eax = v24
-                        ecx++
-                        esi += 4
-                        ebx = ecx
-                        ebp++
-                        eax = tile_num_in_direction(eax, edx, ebx)
-                        eax -= edi
-                        ebx = v20
-                        //console.log("light_offsets[%d] = %d", (esi-4)/4|0, eax)
-                        light_offsets[(esi-4)/4|0] = eax
-                    }
-                    while(ecx < ebx)
                 }
 
-                eax = v3c
-                esi = v40
-                eax++
-                esi--
-                v3c = eax
-                v40 = esi
+                _light_blocked[36 * dir + i] = isLightBlocked
             }
-            while(eax < 8)
-
-            ebx = v2c
-            ecx = v54
-            ebx++
-            ecx += 144
-            v2c = ebx
-            v54 = ecx
         }
-        while(ebx < 6)
+    }
+}
 
-        // second part
-        edi++
-        edx = edi
-        edx &= 1
-        eax = edx*4
-        eax -= edx
-        eax <<= 5
-        edx = eax
-        eax <<= 3
-        ebp = 0
-        eax += edx
-        lightOffsetsStart = ebp
-        v58 = eax
+export function resetLight(): void {
+    light_reset()
+    obj_light_table_init()
+}
 
-        do {
-            eax = v58
-            edx = lightOffsetsStart
-            edx++
-            v44 = eax
-            eax = edx
-            edx = eax % 6
-            ebp = 0
-            v4c = edx
-            edx = 8
-            v38 = ebp
-            v34 = edx
+export function rebuildLight(): void {
+    bakeStaticLight()
+}
 
-            do {
-                ebx = v38
-                edx = v4c
-                eax = edi
-                eax = tile_num_in_direction(eax, edx, ebx)
-                esi = ebp*4
-                ecx = 0
-                ebx = v44
-                v28 = eax
-                eax = v34
-                esi += ebx
-                v1c = eax
-
-                if(eax > 0) {
-                    do {
-                        edx = lightOffsetsStart
-                        eax = v28
-                        ecx++
-                        esi += 4
-                        ebx = ecx
-                        ebp++
-                        eax = tile_num_in_direction(eax, edx, ebx)
-                        eax -= edi
-                        edx = v1c
-                        //console.log("light_offsets[%d] = %d", (esi-4)/4|0, eax)
-                        light_offsets[(esi-4)/4|0] = eax
-                    }
-                    while(ecx < edx)
-                }
-
-                ebx = v38
-                ecx = v34
-                ebx++
-                ecx--
-                v38 = ebx
-                v34 = ecx
+// Bake static (non-critter) lighting into staticTileIntensity.
+// Call after map load or elevation change.
+export function bakeStaticLight(): void {
+    light_reset()
+    const gMap = world.gMap!
+    // the bake looks up the objects on every tile each light reaches: index them once
+    gMap.withTileIndex(() => {
+        gMap.getObjects().forEach((obj) => {
+            if (obj.type !== 'critter') {
+                obj_adjust_light(obj, false)
             }
-            while(ebx < 8)
-
-            eax = lightOffsetsStart
-            ebp = v58
-            eax++
-            ebp += 144
-            lightOffsetsStart = eax
-            v58 = ebp
-        }
-        while(eax < 6)
-    }
-
-    // eax = tile, edx = direction, ebx = distance
-    function tile_num_in_direction(tileNum: number, dir: number, distance: number): number {
-        //console.log("tileNum: " + tileNum + " (" + tileNum.toString(16) + ")")
-        if(dir < 0 || dir > 5)
-            throw "tile_num_in_direction: dir = " + dir
-        if(distance === 0)
-            return tileNum
-
-        var hex = hexInDirectionDistance(fromTileNum(tileNum), dir, distance)
-        if(!hex) {
-            console.log("hex (input tile is %s) is %o; dir=%d distance=%d", tileNum.toString(16), hex, dir, distance)
-            return -1
-        }
-
-        //console.log("tile: %d,%d -> %d,%d", fromTileNum(tileNum).x, fromTileNum(tileNum).y, hex.x, hex.y)
-        return toTileNum(hex)
-    }
-
-    function obj_rebuild_all_light(): void {
-        light_reset()
-
-        gMap.getObjects().forEach(obj => {
-            obj_adjust_light(obj, false)
         })
-    }
+    })
+    staticTileIntensity.set(tile_intensity)
+}
 
-    export function resetLight(): void {
-        light_reset()
-        obj_light_table_init()
+// Smooth moving-light: split a walking light-critter's cone across the tiles
+// under its animated position so the lightmap centre tracks the gliding sprite
+// instead of snapping on tile arrival. Returns weighted (hex, weight) stamps
+// summing to ~1, or null to stamp normally (idle / 'ce' mode / not dh2).
+// 'blend'     — 2-tile lerp between the current and next path hex by walk t.
+// 'egg-split' — barycentric split across the tiles under the animated foot
+//               (hexToScreen(position) + shift), tracking the sprite exactly.
+function playerLightSplits(obj: Obj): { x: number; y: number; w: number }[] | null {
+    const mode = Config.engine.playerLightSmooth ?? 'ce'
+    if (mode === 'ce') {
+        return null
     }
+    if (Config.engine.lightPropagationMode !== 'dh2') {
+        return null
+    } // dh2-only
+    const c = obj as any // Critter (has getWalkLerp / shift)
+    if (mode === 'blend') {
+        const wl = typeof c.getWalkLerp === 'function' ? c.getWalkLerp() : null
+        if (!wl) {
+            return null
+        }
+        return [
+            { x: wl.hexA.x, y: wl.hexA.y, w: 1 - wl.t },
+            { x: wl.hexB.x, y: wl.hexB.y, w: wl.t },
+        ]
+    }
+    // egg-split: animated foot world pos → barycentric split. Needs a walk shift;
+    // when idle (shift null) the point is the tile centre → single stamp → == ce.
+    const shift: Point | null = c.shift ?? null
+    if (!shift) {
+        return null
+    }
+    const scr = hexToScreen(obj.position.x, obj.position.y)
+    return worldToHexBarycentric(scr.x + shift.x, scr.y + shift.y)
+}
 
-    export function rebuildLight(): void {
-        obj_rebuild_all_light()
+// Rebuild dynamic (critter) lighting on top of the static bake.
+// Call once per render frame before drawing the lit floor.
+export function rebuildDynamicLight(): void {
+    tile_intensity.set(staticTileIntensity)
+    for (const obj of world.gMap!.getObjects()) {
+        if (obj.type === 'critter' && obj.lightIntensity > 0) {
+            const splits = playerLightSplits(obj)
+            if (splits) {
+                for (const s of splits) {
+                    obj_adjust_light(obj, false, { x: s.x, y: s.y }, s.w)
+                }
+            } else {
+                obj_adjust_light(obj, false)
+            }
+        }
     }
+}
+
+// Debug helper for lightingDebug() (src/main.ts) — fully rebakes the
+// current map's lighting under each propagation mode in turn and
+// returns both resulting tile_intensity snapshots, then restores the
+// mode and lighting that were active before the call. Not used by the
+// normal render loop.
+export function compareLightingModes(): { dh2: Int32Array; derived: Int32Array; naive: Int32Array } {
+    const originalMode = Config.engine.lightPropagationMode
+
+    Config.engine.lightPropagationMode = 'dh2'
+    bakeStaticLight()
+    rebuildDynamicLight()
+    const dh2Result = tile_intensity.slice()
+
+    Config.engine.lightPropagationMode = 'derived'
+    bakeStaticLight()
+    rebuildDynamicLight()
+    const derivedResult = tile_intensity.slice()
+
+    Config.engine.lightPropagationMode = 'naive'
+    bakeStaticLight()
+    rebuildDynamicLight()
+    const naiveResult = tile_intensity.slice()
+
+    Config.engine.lightPropagationMode = originalMode
+    bakeStaticLight()
+    rebuildDynamicLight()
+
+    return { dh2: dh2Result, derived: derivedResult, naive: naiveResult }
 }

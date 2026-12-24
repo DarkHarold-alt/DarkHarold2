@@ -1,138 +1,113 @@
-# DarkFO
+# DarkHarold2
 
-A post-nuclear RPG remake
+Fallout 2 — and Fallout 1 — in the browser: a TypeScript / WebGL 2 reimplementation of the engine, based on
+[darkfo](https://github.com/darkf/darkfo), inspired by [jsFO](https://github.com/ajxs/jsFO) and checked against
+[fallout2-ce](https://github.com/alexbatalov/fallout2-ce).
+You bring your own copy of the game ([GOG](https://www.gog.com/en/game/fallout_2) or Steam), or the free 1997 demo; the repository holds no game data.
 
-This is a modern reimplementation of the engine of the video game [Fallout 2](http://en.wikipedia.org/wiki/Fallout_2), as well as a personal research project into the feasibility of doing such.
+<img src="docs/ncr.jpg" width="720" alt="The NCR downtown in DarkHarold2, from one of the agent playthroughs">
 
-It is written primarily in TypeScript and Python, and targets a modern (HTML 5) Web browser.
+<sub>NCR downtown, taken by the test agent on one of its playthroughs to the ending.</sub>
 
-## Status
+---
 
-DarkFO is not a complete remake at this time.
-A lot of core functionality works, but major parts are missing or need work.
+## Play in the browser — nothing to install
 
-If you're looking for documentation on how Fallout 2 works, or documentation on certain file formats, or
-just want some tools to work with them, this project will be useful to you as well.
+1. Open **[DarkHarold2 — import your game](https://darkharold-alt.github.io/DarkHarold2/import.html)**
+   (Chrome or Edge recommended).
+2. Drag your game folder onto the page (or click and pick it): **Fallout 2**, **Fallout 1** or the **1997 Fallout
+   demo**. The page recognises which one it is.
+3. Wait a few minutes while the browser converts it, then click **Play**.
 
-<img src="screenshot.png" width="640" height="480">
+The conversion runs only once per game: the result stays in your browser's private storage and is never uploaded.
+All three can be installed side by side. Next time, open the game directly:
 
-Here is a very rough list of what is known to work:
+| Game | Address |
+|---|---|
+| Fallout 2 | [`play.html`](https://darkharold-alt.github.io/DarkHarold2/play.html) |
+| Fallout 1 | [`play.html#game=dh1`](https://darkharold-alt.github.io/DarkHarold2/play.html#game=dh1) |
+| Fallout demo (1997) | [`play.html#game=dh1demo`](https://darkharold-alt.github.io/DarkHarold2/play.html#game=dh1demo) |
 
-- Map loading
-- Walking, running
-- Talking to NPCs
-- Bartering
-- Some quests (a lot of the scripting works, majors quests can be completed)
-- Some party members
-- Some skills (lockpicking and repair, and some passive skills)
-- Sound (scripted sound effects, music; not hardcoded sound effects, yet)
+### Where is my game folder?
 
-Some features are more middle ground:
+**Steam:** open the Steam app → **Library** → in the list on the left, find **Fallout** or **Fallout 2** →
+right-click it → **Manage** → **Browse local files**. The folder that opens is the one to drop.
 
-- Combat works at an extremely basic level but not to a great degree (only the SMG and spear is really tested, you cannot swap ammo, etc.)
-- No equippable armor
-- The world map is rough and buggy, and on the area screens entrances are misplaced
-- Random encounters work, but not all of the setups are implemented
-- Lighting works, but has some minor bugs and inaccuracies. It is also particularly slow, especially outside of the WebGL backend.
-- Saving and loading is at an alpha stage: it works to a basic degree, but is missing some features and is not tested. As such, consider it experimental.
-- Some animations are off, particularly related to combat
-- Leveling up (including XP, leveling stats/skills, etc) partially works
+| Game | Steam | GOG | Files that matter |
+|---|---|---|---|
+| Fallout 2 | `C:\Program Files (x86)\Steam\steamapps\common\Fallout 2` | `C:\GOG Games\Fallout 2` | `master.dat`, `critter.dat`, `patch000.dat`, `sound\music` |
+| Fallout 1 | `C:\Program Files (x86)\Steam\steamapps\common\Fallout` | `C:\GOG Games\Fallout` | `MASTER.DAT`, `CRITTER.DAT`, `DATA\SOUND\MUSIC` |
+| Fallout demo (1997) | — | — | `Falldemo.dat` in the `falldemo` folder, see below |
 
-Some features are not implemented at all:
+### No copy of Fallout? Try the free demo
 
-- The PipBoy map
+Interplay gave the 1997 Fallout demo away for free: one town (Scrapheap) with content the full game does not have.
+It is kept at the Internet Archive: **[Fallout Demo — archive.org](https://archive.org/details/FalloutDemo)**
+(`falldemo.zip`, about 20 MB, unofficial mirror). Unzip it and drop the `falldemo` folder on the import page.
 
-and other minor features here and there.
+## Run it yourself — with Node
 
-If you'd like to contribute, those might be major parts to look into.
+You need [Node.js](https://nodejs.org/) 22 or later and [Git](https://git-scm.com/).
 
-## Installation
+```
+git clone https://github.com/DarkHarold-alt/DarkHarold2.git
+cd DarkHarold2
+npm install
+npm start
+```
 
-To use this, you'll need a few things:
+Then open **http://localhost:8000/import.html**, drop your game folder there as above and click **Play**.
+After that, **http://localhost:8000/play.html** starts Fallout 2 (`#game=dh1` Fallout 1, `#game=dh1demo` the demo).
+`Ctrl+C` in the terminal stops the server.
 
-- A copy of Fallout 2 (already installed)
+## Run it yourself — with Python (the full asset pipeline)
 
-- Python 2.7
+The pipeline converts everything once on disk (sound, movies, talking heads, mods such as the Unofficial Patch)
+and suits development. You need [Node.js](https://nodejs.org/) 22+, [Python](https://www.python.org/) 3.11+,
+[Pipenv](https://pipenv.pypa.io/) (`pip install pipenv`) and, for speech and movies, [FFmpeg](https://ffmpeg.org/)
+on the PATH.
 
-- [Pillow](https://pillow.readthedocs.io/en/4.0.x) (just `pip install pillow`)
+```
+git clone https://github.com/DarkHarold-alt/DarkHarold2.git
+cd DarkHarold2
+npm install
+pipenv install
+pipenv run python tools/setup.py "C:\Program Files (x86)\Steam\steamapps\common\Fallout 2"
+```
 
-- [NumPy](http://www.numpy.org/) (Windows binaries available [here](http://www.lfd.uci.edu/~gohlke/pythonlibs/#numpy).)
+Use the path to your own Fallout 2 folder. For Fallout 1 add `--game dh1`, for the demo's `falldemo` folder
+`--game dh1demo` (see [`wiki/dh1_plan.md`](wiki/dh1_plan.md)). The conversion takes a few minutes. If you would rather click than type,
+`pipenv run python tools/pipeline_gui.py` does the same in a window.
 
-- The TypeScript compiler, installed via `npm install -g typescript` (you'll need [node.js](https://nodejs.org/en/)).
+Then start a web server in the project folder, either of the two:
 
-You'll need an HTTP server to run (despite being all static content) due to the way browsers sandbox requests.
-If you're comfortable with setting up nginx, lighttpd, or Apache, go for that. If not, a simple way is to use Python:
+```
+npm start
+```
 
-- Python 2: `python -m SimpleHTTPServer` (Python 2 is already required anyway)
-- Python 3: `python -m http.server`
+```
+python -m http.server 8000
+```
 
-Alternatively, Firefox can load directly from `file://`.
+and open **http://localhost:8000/play.html** (`#game=dh1` / `#game=dh1demo` for Fallout 1 / the demo).
 
-Once you've got all that, you can start trying it out.
+## Trouble?
 
-Open a command prompt inside the DarkFO directory, and then run:
+- **Black screen or the page asks for an import:** no game data yet — use `import.html` or the Python pipeline.
+- **`npm start` says the port is in use:** `npm start -- --port 8080` and use that port in the address.
+- **Something else:** open the browser console (F12) and [file an issue](https://github.com/DarkHarold-alt/DarkHarold2/issues)
+  with what it says. `exportBugReport("what happened")` typed in that console saves a file with the details to attach.
 
-    python setup.py path/to/Fallout2/installation/directory
+## More
 
-This will take a few minutes, it's unpacking the game archives and converting relevant game data into a format DarkFO can use.
-
-NOTE: You may need to use `python2` instead, as some Linux distributions package `python` as Python 3. Run `python --version` to check!
-
-Then run `tsc` to compile the source code.
-
-Browse to `http://localhost/play.html?artemple` (or whatever port you're using). If all went well, it should begin the game. If not, check the JavaScript console for errors.
-
-Review `src/config.ts` for engine options. Be sure to re-compile if you change them.
-
-OPTIONAL: If you want sound, run `python convertAudio.py`. You'll need the `acm2wav` tool (you can get it from No Mutants Allowed).
-
-## FAQ
-
-- **Q:** Why TypeScript? Why a browser?
-  
-  A: Everyone has a browser: it's a portable platform for running code with more features than people expect.
-     There are other projects that use native code already... and are already seeing segfaults. :)
-
-     The project started out in JavaScript and was ported to TypeScript as it was continuing to grow. TypeScript strikes
-     an excellent balance between useful and safe.
-
-- **Q:** But why Python?
-  
-  A: Python is actually quite fast when written well, despite many peoples' expectations. It is very elegant and allows me to write
-     backend code like file parsers and exporters with tiny code, very few troubles, and that I know is portable and safe.
-
-- **Q:** Why do I need `acm2wav` for sound?
-  
-  A: Because it hasn't been ported to Python yet. If you're willing to contribute, give it a shot: the original Pascal source code is available online.
-
-  Additionally, FFmpeg might be able to transcode ACM audio, so give that a shot. (See #30.)
-   
-- **Q:** Why convert all assets up front, why not load them directly?
-  
-  A: Because it would require more processing time to load them each time they're needed rather than having them already in a sane, modern format.
-  
-  By converting, for example, FRMs (a proprietary Interplay format) to PNGs (a ubiquitous, open modern format) we allow normal browsers or image viewers to open them, as well as edit them -- a huge win for modders. Other games or tools could take advantage of the new formats as well.
-
-- **Q:** Why do this at all?
-  
-  A: Why not? It's a fun project, and I love Fallout. Fallout 1 and 2 do not run particularly well on modern machines, even with engine hacks. They're also hard to mod -- I'd like to change that.
+[`DEVELOPMENT.md`](DEVELOPMENT.md) has everything else: project status, the code and wiki index, the pipeline's
+stages, the checks, debugging, saves, the action recorder and the AutoCrawler.
 
 ## License
 
-DarkFO is licensed under the terms of the Apache 2 license. See `LICENSE.txt` for the full license text.
+DarkHarold2 is free and **non-commercial**. Its own code and darkfo's are under the Apache License 2.0
+([`LICENSE.txt`](LICENSE.txt)); the parts ported from fallout1-ce and fallout2-ce are under the Sustainable Use License
+([`LICENSE-CE.md`](LICENSE-CE.md)). What that means is in [`NOTICE.md`](NOTICE.md); credits are in [`CREDITS.md`](CREDITS.md).
 
-## Contributing
-
-Contributions are welcome!
-
-Testing is more than welcome: if you have issues running DarkFO, or if you find bugs, glitches, or other inaccuracies, please don't hesitate to file an issue on GitHub and/or contact the developers!
-
-To contribute code, simply submit a pull request with your changes. Take care to write sensible commit messages, and if you want to change major parts of the code, please discuss it with other developers first (see the Contact section below).
-I apologize in advance for any injury sustained while reading the code. :)
- 
-
-Thanks!
-
-## Contact
-
-If you have an issue, please file it in the GitHub issue tracker.
+This is an unofficial fan project, not affiliated with or endorsed by Bethesda Softworks or Interplay. Fallout, Fallout 2
+and their data belong to their owners and are not part of this repository.

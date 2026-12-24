@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<!-- the page lives in tools/; its scripts and data load from the project root -->
+	<base href="../">
+	<title>Lua Diff</title>
+	<!-- VM-vs-Lua differential test for the decompiled scripts (src/lua/luaDiff.ts).
+	     tools/luadiff.html?scripts=acmynoc,arvillag&seeds=20 ; no scripts= runs the Arroyo pilot set.
+	     tools/luadiff.html#game=dh1 : DH1 (Fallout 1, games/dh1/), no scripts= runs the Vault 13 / Shady Sands set.
+	     Needs data/scripts/*.int and the tools/int2lua.py output next to them. -->
+	<style>
+		body { font: 13px monospace; background: #111; color: #ccc; margin: 16px; }
+		h1 { font-size: 16px; }
+		.ok { color: #6c6; } .bad { color: #e66; }
+		pre { background: #1b1b1b; padding: 8px; overflow-x: auto; }
+	</style>
+	<script src="lut/intensityColorTable.js"></script>
+	<script src="lib/wasmoon/index.js"></script>
+</head>
+<body>
+	<h1>VM vs Lua</h1>
+	<div id="status">running...</div>
+	<pre id="log"></pre>
+	<div id="failures"></div>
+	<script type="module">
+		// luaDiff.js loads on its own (main.js used to have to come first, while one import
+		// cycle spanned the engine: wiki/code_quality.md Q14)
+		import { runLuaDiff } from './js/lua/luaDiff.js'
+		const ARROYO = ['acbrahmn', 'acdog', 'aceric', 'acfist', 'acjordan', 'acklint', 'acmorlis', 'acmynoc',
+			'acnagor', 'acsporpl', 'actemvil', 'acvillgr', 'acwarior', 'ahelder', 'ahhakun', 'aibkdor', 'aichest',
+			'aicrops', 'aitemcst', 'aitemdor', 'animfrvr', 'ascrldr', 'aswell', 'atdeath', 'atgoo', 'atsrtrp0',
+			'doorl100', 'sprtrp50', 'zclrat', 'zclscorp', 'arbridge', 'arcaves', 'ardead', 'argarden', 'artemple',
+			'arvillag']
+		// DH1: the scripts of the maps v13ent, vault13, shadye and shadyw that int2lua converts
+		const VAULT13 = ['aradesh', 'brahmin', 'child', 'cindy', 'citizen', 'cook', 'corecomp', 'curtis', 'dog',
+			'elev6', 'genvault', 'ian', 'jarvis', 'libcomp', 'library', 'loser', 'lyle', 'medic', 'metldoor', 'over',
+			'pleasant', 'ratpit', 'razlo', 'rebel', 'sbokcase', 'secdoor', 'seth', 'shadyet', 'shadywst', 'ssguide',
+			'sswell', 'tandi', 'tguard', 'theresa', 'v13cave', 'v13comp', 'v13door', 'valtcomp', 'valtcore',
+			'valtctzn', 'valtleav', 'valtlock', 'valtmed', 'valtmeet', 'valtmon', 'valtop', 'valtsec', 'valtstor',
+			'vault13', 'vaultbox', 'wanrats', 'wife', 'wtrgrd', 'wtrthief']
+		const q = new URLSearchParams(location.search)
+		const dh1 = /(?:^#|&)game=dh1(?:&|$)/.test(location.hash)
+		const names = q.get('scripts') ? q.get('scripts').split(',') : dh1 ? VAULT13 : ARROYO
+		const seeds = parseInt(q.get('seeds') || '20')
+		const logEl = document.getElementById('log')
+		const log = (s) => { logEl.textContent += s + '\n' }
+		try {
+			const r = await runLuaDiff(names, seeds, log)
+			window.luaDiffResult = r
+			const status = document.getElementById('status')
+			status.className = r.failures.length ? 'bad' : 'ok'
+			status.textContent = `${r.scripts} scripts, ${r.runs} runs (${r.truncated} cut short), ${r.failures.length} differing procedures, ` +
+				`${r.vmErrors} runs where the VM threw, missing: ${r.missing.join(', ') || 'none'}`
+			const box = document.getElementById('failures')
+			for (const f of r.failures) {
+				const pre = document.createElement('pre')
+				pre.textContent = `${f.script}:${f.proc} seed ${f.seed}, trace line ${f.line}\n` +
+					`VM : ${f.vm.join('\n     ')}\nLua: ${f.lua.join('\n     ')}` +
+					(f.vmError || f.luaError ? `\nerrors: VM ${f.vmError || '-'} / Lua ${f.luaError || '-'}` : '')
+				box.appendChild(pre)
+			}
+			const errs = Object.entries(r.errors)
+			if (errs.length) {
+				const pre = document.createElement('pre')
+				pre.textContent = 'runs that stopped with an error:\n' + errs.map(([k, n]) => `${n}x ${k}`).join('\n')
+				box.appendChild(pre)
+			}
+		} catch (e) {
+			document.getElementById('status').textContent = 'crashed: ' + e + '\n' + (e.stack || '')
+		}
+	</script>
+</body>
+</html>

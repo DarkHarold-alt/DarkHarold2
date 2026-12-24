@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
 /*
 Copyright 2014-2017 darkf
 
@@ -16,31 +18,114 @@ limitations under the License.
 
 /* Main stylesheet for the DarkFO UI */
 
-body {
-  font-family: sans-serif;
+/* Text selection (drag over UI text) in the interface green instead of the
+   browser blue (DH2 styling; CE has no text selection). */
+::selection {
+  background-color: rgba(60, 248, 0, 0.45);
+  color: #fcfcfc;
+}
+
+/* DH2 option (fallout2.cfg [dh2] pixel_font, default on; not in CE): every DOM text in the
+   Fallout interface font — CE FONT 101 (data/font1.aaf) as a web font built by
+   tools/exportFonts.py. 9px = the AAF maxHeight, so one font pixel is one CSS
+   pixel; advances, space, baseline and line height are the CE metrics, and the
+   soft AAF edges come from COLRv1 layers in the text colour. main.ts sets the class.
+   #itemContextMenu keeps font-size 0 and #apBar line-height 0 (image-only rows). */
+@font-face {
+  font-family: 'Fallout Font 1';
+  src: url('art/fonts/font1_aaf.woff?r=3') format('woff');
+  font-display: block;
+}
+html.dh2-pixel-font body,
+html.dh2-pixel-font body *:not(#itemContextMenu):not(#itemContextMenu *):not(#apBar) {
+  font-family: 'Fallout Font 1', monospace !important;
+  font-size: 9px !important;
+  font-weight: normal !important;
+  font-style: normal !important;
+  letter-spacing: 0 !important;
+  line-height: normal !important;
+  -webkit-font-smoothing: none;
+  text-rendering: optimizeSpeed;
+}
+
+html, body {
+  font-family: 'VT323', monospace;
   margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: black;
 }
 
 .disable-selection {
-    /* disable text selections */
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
+  /* disable text selections */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
 }
 
 #game-container {
   position: relative;
-  width: 800px;
-  height: 699px; /* 600 + 99 (size of bar) */
+  width: 100vw;
+  height: 100vh;
   background-color: black;
+  overflow: hidden;
+}
+
+#fullscreenBtn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1000;
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #d4c78a;
+  border: 1px solid #6a5a2a;
+  font-family: 'VT323', monospace;
+  font-size: 14pt;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#fullscreenBtn:hover {
+  background: rgba(50, 40, 20, 0.75);
+}
+
+/* ------------------------------------------------------------------ */
+/* Modal UI stage.                                                     */
+/* An 800×600 logical coordinate frame centered in its parent. All the */
+/* classic Fallout 2 modal panels (dialogue, inventory, loot, world-   */
+/* map, elevator, called-shot, pipboy, automap) are laid out relative  */
+/* to 800×600, so putting them inside this stage lets their existing   */
+/* hardcoded `left` / `top` offsets keep working regardless of the     */
+/* viewport size.                                                      */
+/*                                                                     */
+/* pointer-events: none on the stage (and auto on direct children) so  */
+/* the empty 800×600 area doesn't eat canvas clicks when no panel is   */
+/* open — only visible children receive input.                         */
+/* ------------------------------------------------------------------ */
+.ui-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 800px;
+  height: 600px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.ui-stage > * {
+  pointer-events: auto;
 }
 
 /* canvas overlay */
 #overlay-container {
   position: absolute;
-  left: 0px; top: 0px;
+  left: 0px;
+  top: 0px;
   color: white;
   font-family: monospace;
   font-size: 8pt;
@@ -56,142 +141,228 @@ body {
 
 #fpsOverlay {
   position: absolute;
-  right: 10px; top: 5px;
+  right: 10px;
+  top: 5px;
 }
 
 #bar {
   position: absolute;
-  left: 80px; /* (canvas width - 640) / 2 */
+  /* Center the 640-wide HUD horizontally regardless of viewport width. */
+  left: 50%;
+  transform: translateX(-50%);
   bottom: 0px;
   width: 640px;
-  transform: scaleX(1.25); /* (canvas width) / 640 */
   height: 99px;
   background-image: url("art/intrface/iface.png");
 }
 
 #endContainer {
-    position: absolute;
-    /*left: 578px; top: 36px;*/
-    bottom: 2px; right: 2px;
-    width: 57px; height: 58px;
-    background-image: url("art/intrface/endanim.png");
-    /*background-position: -228px;*/
-
-    /* animation for the end turn/combat button */
-    /* 1 second long, 5 frames, alternates forward/reverse */
-    animation: endAnimation 1s steps(5) infinite;
-    animation-fill-mode: forwards;
-    animation-direction: alternate;
-
-    /* vendor prefixes because the Web sucks */
-    -webkit-animation: endAnimation 1s steps(5) infinite;
-    -webkit-animation-fill-mode: forwards;
-    -webkit-animation-direction: alternate;
-
-    animation-play-state: paused;
-    -webkit-animation-play-state: paused;
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 57px;
+  height: 58px;
+  background-image: url("art/intrface/endanim.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  /* frame controlled by JS (same pattern as elevator gauge / wmdial) */
 }
 
-@keyframes endAnimation {
-   from { background-position: 0px; }
-     to { background-position: -285px; }
-}
-
-@-webkit-keyframes endAnimation {
-   from { background-position: 0px; }
-     to { background-position: -285px; }
+/* CE ref: interface.cc interfaceBarEndButtonsRenderGreenLights / RenderRedLights —
+   57x58 light overlay (endltgrn.frm / endltred.frm) blitted over the end-button area. */
+#endLights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 57px;
+  height: 58px;
+  display: none;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 #endTurnButton {
-    position: absolute;
-    top: 5px; left: 10px;
-    width: 38px; height: 22px;
-    visibility: hidden;
-    background-image: url("art/intrface/endturnu.png");
+  position: absolute;
+  top: 5px;
+  left: 10px;
+  width: 38px;
+  height: 22px;
+  visibility: hidden;
+  background-image: url("art/intrface/endturnu.png");
 }
 
 #endTurnButton:active {
-    background-image: url("art/intrface/endturnd.png");
+  background-image: url("art/intrface/endturnd.png");
 }
 
 #endCombatButton {
-    position: absolute;
-    top: 27px; left: 10px;
-    width: 38px; height: 22px;
-    visibility: hidden;
-    background-image: url("art/intrface/endcmbtu.png");
+  position: absolute;
+  top: 27px;
+  left: 10px;
+  width: 38px;
+  height: 22px;
+  visibility: hidden;
+  background-image: url("art/intrface/endcmbtu.png");
 }
 
 #endCombatButton:active {
-    background-image: url("art/intrface/endcmbtd.png");
+  background-image: url("art/intrface/endcmbtd.png");
 }
 
 #skilldexButton {
-    position: absolute;
-    left: 522px; top: 5px;
-    width: 22px; height: 21px;
+  position: absolute;
+  left: 523px;
+  top: 7px;
+  width: 22px;
+  height: 21px;
 }
 
 #skilldexButton:active {
-    background-image: url("art/intrface/bigreddn.png");
+  background-image: url("art/intrface/bigreddn.png");
 }
 
 #displayLog {
-    position: absolute;
-    left: 26px; top: 30px;
-    width: 158px; height: 54px;
-    color: #00FF00;
-    font-size: 8pt;
-    overflow: hidden;
+  position: absolute;
+  left: 26px;
+  top: 30px;
+  width: 158px;
+  height: 54px;
+  color: #3cf800; /* CE _colorTable[992] */
+  font-size: 8pt;
+  overflow: hidden;
+}
+
+#logScrollUp {
+  position: absolute;
+  left: 26px;
+  top: 30px;
+  width: 158px;
+  height: 20px;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+#logScrollDown {
+  position: absolute;
+  left: 26px;
+  top: 64px;
+  width: 158px;
+  height: 20px;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+/* Override the blanket #bar * cursor rule for the scroll zones */
+#bar #logScrollUp {
+  cursor: url('art/intrface/suparrow.png') 5 5, n-resize !important;
+}
+
+#bar #logScrollDown {
+  cursor: url('art/intrface/sdnarrow.png') 5 5, s-resize !important;
+}
+
+/* Screen-edge scrolling over the HUD (CE game_mouse.cc:2334 tests the whole screen).
+   input.ts sets #bar[data-scroll] to the scroll direction; the arrow is then an image element
+   that follows the mouse (src/hudScrollCursor.ts) and the CSS cursor is hidden: a CSS cursor
+   image at the screen edge fell back to the system's white resize arrow in Chrome. */
+#bar[data-scroll="s"], #bar[data-scroll="s"] *, #bar[data-scroll="s"] #logScrollUp, #bar[data-scroll="s"] #logScrollDown,
+#bar[data-scroll="sw"], #bar[data-scroll="sw"] *, #bar[data-scroll="sw"] #logScrollUp, #bar[data-scroll="sw"] #logScrollDown,
+#bar[data-scroll="se"], #bar[data-scroll="se"] *, #bar[data-scroll="se"] #logScrollUp, #bar[data-scroll="se"] #logScrollDown,
+#bar[data-scroll="w"], #bar[data-scroll="w"] *, #bar[data-scroll="w"] #logScrollUp, #bar[data-scroll="w"] #logScrollDown,
+#bar[data-scroll="e"], #bar[data-scroll="e"] *, #bar[data-scroll="e"] #logScrollUp, #bar[data-scroll="e"] #logScrollDown {
+  cursor: none !important;
 }
 
 #attackButtonContainer {
-    position: absolute;
-    left: 265px; top: 26px;
-    width: 188px;
-    height: 67px;
+  position: absolute;
+  left: 265px;
+  top: 26px;
+  width: 188px;
+  height: 67px;
 }
 
 #attackButtonCalled {
-    position: absolute;
-    right: 7px; bottom: 7px;
-    width: 18px; height: 18px;
-    background-image: url("art/intrface/bullseye.png");
-    display: none;
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 18px;
+  height: 18px;
+  background-image: url("art/intrface/bullseye.png");
+  display: none;
 }
 
 #attackButtonAP {
-    position: absolute;
-    bottom: 7px; left: 7px;
-    width: 64px; height: 12px;
-    background-image: url("art/intrface/mvepnt.png");
-    background-repeat: no-repeat;
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  width: 64px;
+  height: 12px;
+  background-image: url("art/intrface/mvepnt.png");
+  background-repeat: no-repeat;
 }
 
 #attackButtonAPDigit {
-    position: absolute;
-    top: 0px; left: 20px;
-    width: 9px; height: 12px;
-    background-image: url("art/intrface/mvenum.png");
+  position: absolute;
+  top: 0px;
+  left: 20px;
+  width: 9px;
+  height: 12px;
+  background-image: url("art/intrface/mvenum.png");
 }
 
+/* CE interface.cc interfaceBarRefreshMainAction: the hit-mode label at its own size,
+   right-aligned at x = 181 - width, y = 7 in the 188 px button (STRONG PUNCH is 112 px) */
 #attackButtonType {
-    position: absolute;
-    top: 5px; right: 5px;
-    width: 64px; height: 12px;
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: auto;
+  height: auto;
+  image-rendering: pixelated;
 }
 
-#attackButtonWeapon {
+#attackButtonWeapon {}
+
+/* CE ref: interface.cc interfaceUpdateAmmoBar — a 1x70 px column at bar (463, 26),
+   i.e. (198, 0) in this container: palette 14 (#282828) above, and from the bottom
+   `ratio` rows alternating palette 196 (#64e464) / 14, top row green. */
+#ammoBar {
+  position: absolute;
+  left: 198px;
+  top: 0px;
+  width: 1px;
+  height: 70px;
+  background: #282828;
+  overflow: hidden;
+}
+
+#ammoBarFill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 0;
+  background: repeating-linear-gradient(to bottom, #64e464 0px, #64e464 1px, #282828 1px, #282828 2px);
 }
 
 #attackButtonContainer:active #attackButtonWeapon {
-    /* move weapon image up */
-    transform: translateY(-2px);
+  /* CE interfaceBarRefreshMainAction: the pressed button draws the item 1 px right, 2 px up */
+  transform: translate(1px, -2px);
+  filter: brightness(0.97); /* _dark_trans_buf_to_buf intensity 63571 */
+}
+/* CE interfaceUpdateItems (_itemButtonDown): the hit-mode label, the bullseye and the AP digits are
+   drawn 1 px right and 2 px up on the pressed button too, darkened (intensity 59641) */
+#attackButtonContainer:active #attackButtonType,
+#attackButtonContainer:active #attackButtonCalled,
+#attackButtonContainer:active #attackButtonAP {
+  transform: translate(1px, -2px);
+  filter: brightness(0.91);
 }
 
 #attackButton {
   position: absolute;
-  left: 0px; top: 0px;
+  left: 0px;
+  top: 0px;
   width: 188px;
   height: 67px;
   background-image: url("art/intrface/sattkbup.png");
@@ -201,10 +372,56 @@ body {
   background-image: url("art/intrface/sattkbdn.png");
 }
 
+/* CE interfaceBarRefreshMainAction isDisabled: intrface #73 (SATURBUP) up and down */
+#attackButtonContainer.weaponDisabled #attackButton,
+#attackButtonContainer.weaponDisabled:active #attackButton {
+  background-image: url("art/intrface/saturbup.png");
+}
+#attackButtonContainer.weaponDisabled:active #attackButtonWeapon,
+#attackButtonContainer.weaponDisabled:active #attackButtonType,
+#attackButtonContainer.weaponDisabled:active #attackButtonCalled,
+#attackButtonContainer.weaponDisabled:active #attackButtonAP {
+  transform: none;
+  filter: none;
+}
+/*
+#skilldexButton {
+  position: absolute;
+  left: 522px;
+  top: 5px;
+  width: 22px;
+  height: 21px;
+}
+
+#skilldexButton:active {
+  background-image: url("art/intrface/bigreddn.png");
+*/
+
+#handSwapButton {
+  position: absolute;
+  left: 218px;
+  top: 7px;
+  width: 22px;
+  height: 21px;
+/* cursor: pointer;
+  background-image: url("art/intrface/menudown.png");
+  background-repeat: no-repeat;
+  background-size: contain;
+  z-index: 10;*/
+}
+
+#handSwapButton:active {
+  background-image: url("art/intrface/bigreddn.png");
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
 #inventoryButton {
   position: absolute;
-  left: 213px; top: 40px;
-  width: 32px; height: 21px;
+  left: 211px;
+  top: 40px;
+  width: 32px;
+  height: 21px;
   background-image: url("art/intrface/invbutup.png");
 }
 
@@ -214,8 +431,10 @@ body {
 
 #chrButton {
   position: absolute;
-  left: 526px; top: 59px;
-  width: 41px; height: 19px;
+  left: 526px;
+  top: 59px;
+  width: 41px;
+  height: 19px;
   background-image: url("art/intrface/chaup.png");
 }
 
@@ -223,28 +442,138 @@ body {
   background-image: url("art/intrface/chadn.png");
 }
 
+#pipBoyButton {
+  position: absolute;
+  left: 526px;
+  top: 78px;
+  width: 41px;
+  height: 19px;
+  background-image: url("art/intrface/pipup.png");
+}
+
+#pipBoyButton:active {
+  background-image: url("art/intrface/pipdn.png");
+}
+
+#mapButton {
+  position: absolute;
+  left: 526px;
+  top: 40px;
+  width: 41px;
+  height: 19px;
+  background-image: url("art/intrface/mapup.png");
+}
+
+#mapButton:active {
+  background-image: url("art/intrface/mapdn.png");
+}
+
+#optionsButton {
+  position: absolute;
+  left: 210px;
+  top: 61px;
+  width: 32px;
+  height: 34px;
+  background-image: url("art/intrface/optiup.png");
+  cursor: pointer;
+}
+
+#optionsButton:active {
+  background-image: url("art/intrface/optidn.png");
+}
+
 /* inventory box */
 #inventoryBox {
   position: absolute;
-  left: 130px; top: 50px;
-  width: 499px; height: 377px;
+  /* Centered horizontally in the 800×600 uiStage, bottom-flush with the
+     99px HUD: left = (800-499)/2 = 150, top = 600 - 99 - 377 = 124. */
+  left: 150px;
+  top: 124px;
+  width: 499px;
+  height: 377px;
   visibility: hidden;
   background-image: url("art/intrface/invbox.png");
 }
 
 #inventoryBoxList {
   position: absolute;
-  left: 40px; top: 40px;
-  width: 70px; height: 300px;
+  left: 45px;
+  top: 40px;
+  width: 65px;
+  height: 300px;
   /*background-color: gray;*/
   overflow: hidden;
 }
 
+/* CE inventory.cc _inventory_window_init: the item list's scroll arrows, right of its top —
+   up at (128,39), down at (128,62), 22x23; FRM 49/50/53 (invupout / invupin / invupds
+   disabled) and 51/52/54 (invdnout / invdnin / invdnds) */
+#inventoryScrollUp,
+#inventoryScrollDown {
+  position: absolute;
+  left: 128px;
+  width: 22px;
+  height: 23px;
+  background-size: 100% 100%;
+  cursor: pointer;
+  /* above #inventoryBoxChar (left 128px), whose box covered them: the arrows took no clicks */
+  z-index: 2;
+}
+#inventoryScrollUp {
+  top: 39px;
+  background-image: url("art/intrface/invupout.png");
+}
+#inventoryScrollDown {
+  top: 62px;
+  background-image: url("art/intrface/invdnout.png");
+}
+#inventoryScrollUp:active {
+  background-image: url("art/intrface/invupin.png");
+}
+#inventoryScrollDown:active {
+  background-image: url("art/intrface/invdnin.png");
+}
+#inventoryScrollUp.disabled {
+  background-image: url("art/intrface/invupds.png");
+  cursor: default;
+}
+#inventoryScrollDown.disabled {
+  background-image: url("art/intrface/invdnds.png");
+  cursor: default;
+}
+
 #inventoryDoneButton {
   position: absolute;
-  left: 433px; top: 325px;
-  width: 26px; height: 26px;
+  left: 433px;
+  top: 325px;
+  width: 26px;
+  height: 26px;
   background-image: url("art/intrface/menuup.png");
+}
+
+/* CE INVENTORY_WINDOW_TYPE_USE_ITEM_ON: use.frm (292 x 376), centred like the normal window */
+#inventoryBox.useOn {
+  left: 254px;
+  width: 292px;
+  height: 376px;
+  background-image: url("art/intrface/use.png");
+}
+#inventoryBox.useOn #inventoryBoxInfo,
+#inventoryBox.useOn #inventoryBoxWeight,
+#inventoryBox.useOn #inventoryBoxItem1,
+#inventoryBox.useOn #inventoryBoxItem2,
+#inventoryBox.useOn #inventoryBoxArmor {
+  display: none;
+}
+#inventoryBox.useOn #inventoryDoneButton {
+  left: 233px;
+  top: 328px;
+  width: 15px;
+  height: 16px;
+  background-image: url("art/intrface/lilredup.png");
+}
+#inventoryBox.useOn #inventoryDoneButton:active {
+  background-image: url("art/intrface/lilreddn.png");
 }
 
 #inventoryDoneButton:hover {
@@ -257,95 +586,533 @@ body {
 
 #inventoryBoxItem1, #inventoryBoxItem2, #inventoryBoxArmor {
   position: absolute;
-  width: 90px; height: 64px;
+  width: 65px;
+  height: 64px;
+  overflow: hidden;
 }
 
-#inventoryBoxItem1 { left: 155px; top: 285px; }
-#inventoryBoxItem2 { left: 245px; top: 285px; }
-#inventoryBoxArmor { left: 155px; top: 180px; }
+#inventoryBoxItem1 img, #inventoryBoxItem2 img, #inventoryBoxArmor img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+#inventoryBoxItem1 {
+  left: 166px;
+  top: 285px;
+}
+
+#inventoryBoxItem2 {
+  left: 259px;
+  top: 285px;
+}
+
+#inventoryBoxArmor {
+  left: 165px;
+  top: 180px;
+}
+
+/* === Move Items (movemult) modal ===
+   CE ref: inventory.cc:5743 inventoryQuantityWindowInit
+   Background: art/intrface/movemult.png 259×162 */
+#moveMultOverlay {
+  position: fixed;
+  z-index: 9999;
+  top: 0; left: 0; width: 100%; height: 100%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+#moveMultBox {
+  position: relative;
+  width: 259px;
+  height: 162px;
+  background-image: url('art/intrface/movemult.png');
+  background-size: 259px 162px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+/* CE inventory.cc inventoryQuantityWindowInit: the title (inventry.msg 21 MOVE ITEMS /
+   23 SET TIMER) centred at y 9, font 103 */
+#moveMultTitle {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 259px;
+  text-align: center;
+  line-height: 0;
+  pointer-events: none;
+}
+
+#moveMultCanvas {
+  position: absolute;
+  left: 0; top: 0;
+  width: 259px; height: 162px;
+  pointer-events: none;
+}
+
+/* CE ref: inventory.cc:5816 — plus at (200,46) 16×12 */
+#moveMultPlusBtn {
+  position: absolute;
+  left: 200px; top: 46px;
+  width: 16px; height: 12px;
+  cursor: pointer;
+}
+
+/* CE ref: inventory.cc:5816 — minus at (200,58) 17×12 */
+#moveMultMinusBtn {
+  position: absolute;
+  left: 200px; top: 58px;
+  width: 17px; height: 12px;
+  cursor: pointer;
+}
+
+/* CE ref: inventory.cc:5912 — ALL button at (120,80) 94×33 */
+#moveMultAllBtn {
+  position: absolute;
+  left: 120px; top: 80px;
+  width: 94px; height: 33px;
+  cursor: pointer;
+}
+
+/* CE inventory.cc:5926 — "ALL" in font 103, centred, 4 px down the button art */
+#moveMultAllText {
+  position: absolute;
+  left: 0; right: 0; top: 4px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+#moveMultAllText .fo-down { display: none !important; }
+#moveMultAllBtn:active #moveMultAllText .fo-up { display: none !important; }
+#moveMultAllBtn:active #moveMultAllText .fo-down { display: inline-block !important; }
+
+/* CE ref: inventory.cc:5876 — DONE text+dot from x=5 to x=125, y=124–146 */
+#moveMultDoneBtn {
+  position: absolute;
+  left: 5px; top: 124px;
+  width: 120px; height: 22px;
+  cursor: pointer;
+}
+
+/* CE ref: inventory.cc:5894 — CANCEL text+dot from x=133 to x=255, y=124–146 */
+#moveMultCancelBtn {
+  position: absolute;
+  left: 133px; top: 124px;
+  width: 122px; height: 22px;
+  cursor: pointer;
+}
+
+#inventoryBoxChar {
+  position: absolute;
+  left: 128px;
+  top: 14px;
+  width: 154px;
+  height: 235px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#inventoryBoxChar canvas {
+  image-rendering: pixelated;
+  max-width: 100%;
+  max-height: 100%;
+  margin-top: -55%;
+}
 
 #inventoryBoxInfo {
   position: absolute;
-  left: 295px; top: 45px;
-  width: 150px; height: 190px;
+  left: 295px;
+  top: 45px;
+  width: 150px;
+  height: 190px;
+  overflow: hidden;
+}
+
+.invItemName {
+  color: #FCFC7C;
+  font-size: 0.75em;
+  font-weight: bold;
+  margin-bottom: 4px;
+  word-wrap: break-word;
+}
+
+.invItemDesc {
+  color: #00FF00;
+  font-size: 0.7em;
+  word-wrap: break-word;
+  line-height: 1.3em;
+}
+
+#inventoryBoxWeight {
+  position: absolute;
+  left: 295px;
+  top: 248px;
+  width: 150px;
+  color: #00FF00;
+  font-size: 0.7em;
+  display: none;
+}
+
+/* one item in the inventory, loot, steal, barter and companion-trade lists
+   (uiDom.ts appendItemSlot): the icon centred; the stack count over the slot's top-left
+   corner, as CE inventory.cc _display_inventory_info draws it (font 101, white, at the
+   slot's origin) -- below the icon it read as the next item's. The bottom padding keeps
+   the slots as tall as before. */
+.invItemSlot {
+  position: relative;
+  text-align: center;
+  padding-bottom: calc(0.75em + 4px);
+}
+
+.invItemAmount {
+  position: absolute;
+  left: 1px;
+  top: 0;
+  text-align: left;
+  color: #FFFFFF;
+  font-size: 0.75em;
+  line-height: 1em;
+  pointer-events: none;
+}
+
+.invStatRow {
+  color: #00FF00;
+  font-size: 0.65em;
+  line-height: 1.15em;
+  display: flex;
+  justify-content: space-between;
+}
+
+.invStatLabel {
+  color: #FCFC7C;
+  padding-right: 2px;
+}
+
+.invStatValue {
+  color: #00FF00;
+}
+
+.invStatName {
+  color: #FCFC7C;
+  font-size: 0.7em;
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 1px;
+}
+
+.invStatHr {
+  border: none;
+  border-top: 1px solid #3a6a3a;
+  margin: 1px 0;
+}
+
+.invStatTwoCol {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.invStatColLeft {
+  flex: 0 0 auto;
+  min-width: 44px;
+}
+
+.invStatColRight {
+  flex: 1 1 auto;
+}
+
+/* CE inventoryRenderSummary: one line per stat (labels like "Armor Class" don't wrap) */
+.invStatColRight .invStatLabel {
+  white-space: nowrap;
 }
 
 .number {
   position: absolute;
   /* 0 1 2 3 4 5 6 7 8 9 turn1 turn2 - */
   background-image: url("art/intrface/numbers.png");
-  width: 9px; height: 17px;
+  width: 9px;
+  height: 17px;
+}
+
+#apBar {
+  position: absolute;
+  left: 315px;
+  top: 14px;
+  display: flex;
+  gap: 4px;
+  line-height: 0;
+}
+
+.apLight {
+  width: 5px;
+  height: 5px;
+  border: 0;
+  padding: 0;
+  display: block;
 }
 
 #hpNumber {
   position: absolute;
-  left: 472px; top: 40px;
+  left: 472px;
+  top: 40px;
 }
 
 #acNumber {
-position: absolute;
-left: 472px; top: 75px;
+  position: absolute;
+  left: 472px;
+  top: 75px;
 }
 
-#hpDigit1 { left: 0px; }
-#hpDigit2 { left: 9px; }
-#hpDigit3 { left: 18px; }
-#hpDigit4 { left: 27px; }
+#hpDigit1 {
+  left: 0px;
+}
 
-#acDigit1 { left: 0px; }
-#acDigit2 { left: 9px; }
-#acDigit3 { left: 18px; }
-#acDigit4 { left: 27px; }
+#hpDigit2 {
+  left: 9px;
+}
+
+#hpDigit3 {
+  left: 18px;
+}
+
+#hpDigit4 {
+  left: 27px;
+}
+
+#acDigit1 {
+  left: 0px;
+}
+
+#acDigit2 {
+  left: 9px;
+}
+
+#acDigit3 {
+  left: 18px;
+}
+
+#acDigit4 {
+  left: 27px;
+}
 
 #itemContextMenu {
   position: absolute;
-  width: 40px; height: 260px; /* height? */
-  top: 0px; /* this will be overriden by the UI script */
-  background-color: gray;
+  width: 40px;
+  height: auto;
+  top: 0px;
+  /* this will be overriden by the UI script */
   visibility: hidden;
   z-index: 10;
+  line-height: 0;
+  font-size: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
 }
 
 .itemContextMenuButton {
-  /*position: absolute;*/
-  width: 40px; height: 40px;
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background-color: transparent;
 }
 
-#context_cancel { background-image: url("art/intrface/canceln.png"); }
-#context_cancel:hover { background-image: url("art/intrface/cancelh.png"); }
 
-#context_use { background-image: url("art/intrface/usegetn.png"); }
-#context_use:hover { background-image: url("art/intrface/usegeth.png"); }
+.itemContextMenuText {
+  width: 40px;
+  height: auto;
+  padding: 4px 2px;
+  color: #00FF00;
+  font-size: 0.7em;
+  text-align: center;
+  cursor: pointer;
+  background-color: rgba(0,0,0,0.7);
+  border-top: 1px solid #005500;
+}
 
-#context_drop { background-image: url("art/intrface/dropn.png"); }
-#context_drop:hover { background-image: url("art/intrface/droph.png"); }
+.itemContextMenuText:hover {
+  color: #FCFC7C;
+  background-color: rgba(0,64,0,0.8);
+}
 
-#context_look { background-image: url("art/intrface/lookn.png"); }
-#context_look:hover { background-image: url("art/intrface/lookh.png"); }
+#context_cancel {
+  background-image: url("art/intrface/canceln.png");
+}
 
-#context_pickup { background-image: url("art/intrface/dropn.png"); }
-#context_pickup:hover { background-image: url("art/intrface/droph.png"); }
+#context_cancel:hover {
+  background-image: url("art/intrface/cancelh.png");
+}
 
-#context_talk { background-image: url("art/intrface/talkn.png"); }
-#context_talk:hover { background-image: url("art/intrface/talkh.png"); }
+#context_use {
+  background-image: url("art/intrface/usegetn.png");
+}
+
+#context_use:hover {
+  background-image: url("art/intrface/usegeth.png");
+}
+
+#context_drop {
+  background-image: url("art/intrface/dropn.png");
+}
+
+#context_drop:hover {
+  background-image: url("art/intrface/droph.png");
+}
+
+#context_look {
+  background-image: url("art/intrface/lookn.png");
+}
+
+#context_look:hover {
+  background-image: url("art/intrface/lookh.png");
+}
+
+#context_pickup {
+  background-image: url("art/intrface/dropn.png");
+}
+
+#context_pickup:hover {
+  background-image: url("art/intrface/droph.png");
+}
+
+#context_talk {
+  background-image: url("art/intrface/talkn.png");
+}
+
+#context_talk:hover {
+  background-image: url("art/intrface/talkh.png");
+}
+
+#context_unload {
+  background-image: url("art/intrface/unloadn.png");
+}
+
+#context_unload:hover {
+  background-image: url("art/intrface/unloadh.png");
+}
+
+/* Inventory button in context menu */
+#context_rotate {
+  background-image: url("art/intrface/rotaten.png");
+}
+
+#context_rotate:hover {
+  background-image: url("art/intrface/rotateh.png");
+}
+
+#context_push {
+  background-image: url("art/intrface/pushn.png");
+}
+
+#context_push:hover {
+  background-image: url("art/intrface/pushh.png");
+}
+
+#context_inventory {
+  background-image: url("art/intrface/invenn.png");
+}
+
+#context_inventory:hover {
+  background-image: url("art/intrface/invenh.png");
+}
+
+/* Skilldex button in context menu */
+#context_skill {
+  background-image: url("art/intrface/skilln.png");
+}
+
+#context_skill:hover {
+  background-image: url("art/intrface/skillh.png");
+}
 
 /* bar height is 99
    bottom of screen then is 501 */
 
 #dialogueContainer {
   position: absolute;
-  left: 80px; top: 20px;
-  width: 640px; height: 480px;
+  /* 800×600-era offset; .ui-stage centers the whole coordinate frame. */
+  left: 80px;
+  top: 20px;
+  width: 640px;
+  height: 480px;
 
   visibility: hidden;
-  background-image: url("art/intrface/alltlk.png");
   overflow: hidden;
+}
+
+/* The dialogue frame (alltlk.frm) as its own layer ABOVE the talking-head canvas:
+   CE draws the head into the "TV" hole behind the frame, whose opaque border clips
+   it (game_dialog.cc). A CSS background on #dialogueContainer would always paint
+   under its children, i.e. under the head. Order: head canvas, frame, highlights,
+   reply/options. */
+#dialogueFrame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 640px;
+  height: 480px;
+  pointer-events: none;
+}
+
+/* Talking-head "screen curvature" glint/shadow. CE ref: game_dialog.cc:4526-4546
+   gameDialogRenderHighlight, :4637-4657 (positions). Permanent children of
+   #dialogueContainer (not toggled separately) — CE draws these into the
+   same persistent background window that holds the head/portrait display,
+   so they're visible any time that window is, matching how #dialogueContainer
+   itself already stays visible across Talk/Barter/Combat-Control (see P8,
+   wiki/known_bugs.md). hilight1.png/hilight2.png are solid-white RGBA masks
+   (regenerated via tools/export_mask_frms.py to put the real gradient in
+   alpha instead of the palette-mangled colors a normal FRM->PNG conversion
+   produces — see wiki/rendering.md). CSS mix-blend-mode does the lighten/
+   darken-by-weight job the browser's native compositing already solves;
+   this is a simplification of CE's exact per-palette-index gray-table
+   blend, not a pixel-identical port — see wiki/known_bugs.md P22. */
+#dialogueHighlightUpper,
+#dialogueHighlightLower {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Plain alpha compositing — white pixels (hilight1) lighten, amber pixels
+   (hilight2) add warm vacuum-tube glow. PNG alpha encodes the full 0-255
+   shape/falloff; CSS opacity is the ONLY strength control (0-1). Tune via
+   setDialogueHighlights(upper, lower) in the browser console; defaults below
+   are a starting point. Re-bake PNGs if changing HIGHLIGHT_STRENGTH or
+   HILIGHT2_COLOR in tools/export_mask_frms.py. */
+#dialogueHighlightUpper {
+  left: 426px;
+  top: 15px;
+  width: 89px;
+  height: 81px;
+  opacity: 1;
+}
+
+#dialogueHighlightLower {
+  left: 129px;
+  top: 81px;
+  width: 137px;
+  height: 131px;
+  opacity: 1;
 }
 
 #dialogueBox {
   position: absolute;
-  left: 0px; top: 300px;
-  width: 640px; height: 190px;
+  left: 0px;
+  top: 300px;
+  width: 640px;
+  height: 190px;
 
   visibility: hidden;
   background-image: url("art/intrface/di_talk.png");
@@ -353,8 +1120,10 @@ left: 472px; top: 75px;
 
 #dialogueBoxReply {
   position: absolute;
-  left: 138px; top: 232px;
-  width: 375px; height: 47px;
+  left: 138px;
+  top: 232px;
+  width: 375px;
+  height: 47px;
   color: #00FF00;
   font-size: .75em;
   overflow: hidden;
@@ -362,8 +1131,10 @@ left: 472px; top: 75px;
 
 #dialogueBoxTextArea {
   position: absolute;
-  left: 130px; top: 50px;
-  width: 390px; height: 112px;
+  left: 130px;
+  top: 50px;
+  width: 390px;
+  height: 112px;
   color: #00FF00;
   font-size: .75em;
   overflow: auto;
@@ -378,42 +1149,150 @@ left: 472px; top: 75px;
   color: white;
 }
 
+/* Player caps readout in the dialogue window. CE ref: game_dialog.cc:1828-1853
+   gameDialogRenderCaps — rect (5,36)-(70,36+lineHeight), font 101, centered. */
+#dialogueCapsDisplay {
+  position: absolute;
+  left: 5px;
+  top: 36px;
+  width: 65px;
+  height: 16px;
+  color: #00FF00;
+  font-size: .75em;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Persistent dialogue-window action buttons — CE ref: game_dialog.cc:4357-4388
+   _gdialog_window_create. Barter (593,41) exists on every dialogue; Combat
+   Control (593,116) only when talking to a party member (toggled in
+   uiStartDialogue, uiDialogue.ts). Both 14x14, same di_rdbt2/di_rdbt1
+   up/down convention as the companion control screen's action buttons. */
+#dialogueBarterButton,
+#dialogueCombatControlButton {
+  position: absolute;
+  left: 593px;
+  width: 14px;
+  height: 14px;
+  background-image: url("art/intrface/di_rdbt2.png");
+  background-size: 100% 100%;
+  cursor: pointer;
+}
+
+#dialogueBarterButton {
+  top: 41px;
+}
+
+#dialogueCombatControlButton {
+  top: 116px;
+  display: none;
+}
+
+#dialogueBarterButton:active,
+#dialogueCombatControlButton:active {
+  background-image: url("art/intrface/di_rdbt1.png");
+}
+
+/* Review button — CE ref: game_dialog.cc:4357-4388 _gdialog_window_create,
+   position (13,154), 51x29, di_rest1.frm (up) / di_rest2.frm (down) — note
+   the up/down FRM suffixes are reversed compared to di_rdbt2(up)/di_rdbt1(down). */
+#dialogueReviewButton {
+  position: absolute;
+  left: 13px;
+  top: 154px;
+  width: 51px;
+  height: 29px;
+  background-image: url("art/intrface/di_rest1.png");
+  background-size: 100% 100%;
+  cursor: pointer;
+}
+
+#dialogueReviewButton:active {
+  background-image: url("art/intrface/di_rest2.png");
+}
+
 #barterBox {
   position: absolute;
-  left: 0px; top: 300px;
-  width: 640px; height: 190px;
+  /* Relative to #dialogueContainer, which is itself centered by .ui-stage. */
+  left: 0px;
+  top: 300px;
+  width: 640px;
+  height: 190px;
 
   visibility: hidden;
+  /* Default (vendor); swapped to trade.png for party members in JS —
+     CE ref: game_dialog.cc:3194-3200 _gdialog_barter_create_win (FRM 111
+     barter.frm vs FRM 420 trade.frm). */
   background-image: url("art/intrface/barter.png");
 }
 
-/* barter screen "talk" button */
+/* barter screen "talk" button — CE ref: game_dialog.cc:3243
+   _gdialog_barter_create_win, exact position (584,162), 14x14, same
+   di_rdbt2/di_rdbt1 red-button art as every other dialogue/control button —
+   not a distinct "menu" button style. */
 #barterTalkButton {
   position: absolute;
-  left: 580px; top: 160px;
-  width: 26px; height: 26px;
-  background-image: url("art/intrface/menuup.png");
+  left: 584px;
+  top: 162px;
+  width: 14px;
+  height: 14px;
+  background-image: url("art/intrface/di_rdbt2.png");
+  background-size: 100% 100%;
 }
 
-#barterTalkButton:hover { cursor: pointer; }
-#barterTalkButton:active { background-image: url("art/intrface/menudown.png"); }
+#barterTalkButton:hover {
+  cursor: pointer;
+}
 
-/* barter screen "offer" button */
+#barterTalkButton:active {
+  background-image: url("art/intrface/di_rdbt1.png");
+}
+
+/* Companion control / customize panels — same slot/size convention as
+   #dialogueBox and #barterBox (640x190, slides in/out via uiAnimateBox),
+   so the persistent #dialogueContainer portrait background stays visible
+   behind them. background-image is set dynamically in JS (control.png /
+   custom.png) since unlike dialogueBox/barterBox the background can change
+   per-companion FRM lookup in theory. */
+#companionControlBox,
+#companionCustomizeBox {
+  position: absolute;
+  left: 0px;
+  top: 300px;
+  width: 640px;
+  height: 190px;
+
+  visibility: hidden;
+}
+
+/* barter screen "trade/offer" button — CE ref: game_dialog.cc:3238
+   _gdialog_barter_create_win, exact position (41,163), 14x14, di_rdbt2/di_rdbt1. */
 #barterOfferButton {
   position: absolute;
-  left: 36px; top: 160px;
-  width: 26px; height: 26px;
-  background-image: url("art/intrface/menuup.png");
+  left: 41px;
+  top: 163px;
+  width: 14px;
+  height: 14px;
+  background-image: url("art/intrface/di_rdbt2.png");
+  background-size: 100% 100%;
 }
 
-#barterOfferButton:hover { cursor: pointer; }
-#barterOfferButton:active { background-image: url("art/intrface/menudown.png"); }
+#barterOfferButton:hover {
+  cursor: pointer;
+}
+
+#barterOfferButton:active {
+  background-image: url("art/intrface/di_rdbt1.png");
+}
 
 /* left (player) inventory box */
 #barterBoxInventoryLeft {
   position: absolute;
-  left: 110px; top: 40px;
-  width: 70px; height: 130px;
+  left: 110px;
+  top: 40px;
+  width: 60px;
+  height: 130px;
+  color: white;
   /*background-color: gray;*/
   overflow: hidden;
 }
@@ -421,17 +1300,158 @@ left: 472px; top: 75px;
 /* right (merchant) inventory box */
 #barterBoxInventoryRight {
   position: absolute;
-  left: 470px; top: 40px;
-  width: 70px; height: 130px;
+  left: 468px;
+  top: 40px;
+  width: 60px;
+  height: 130px;
+  color: white;
   /*background-color: gray;*/
   overflow: hidden;
+}
+
+/* Player/merchant outer-inventory scroll buttons. CE ref: inventory.cc:1075-1225
+   _setup_inventory(INVENTORY_WINDOW_TYPE_TRADE) — left at LOCAL (109,56)/(109,82),
+   right at LOCAL (342,56)/(342,82) (mirrored via CTRL-modified keys), FRM
+   100/101 (di_up1/di_up2) and 93/94 (di_down1/di_down2).
+   IMPORTANT: these coordinates are relative to `gInventoryWindow`, a SEPARATE
+   480-wide sub-window inset by `INVENTORY_TRADE_WINDOW_X` = 80px within the
+   640-wide background (inventory.cc:54-57,780-784) — not relative to
+   #barterBox (which represents the full 640-wide background) directly. All
+   X coordinates from inventory.cc need +80 added; Y does not (the inset is
+   horizontal only). Originally implemented without this offset, which is
+   why both pairs appeared shifted 80px too far left — see wiki/known_bugs.md.
+   Only the two outer inventory lists scroll this way in CE — the inner
+   offer tables (#barterBoxLeft/#barterBoxRight) have their own, separate
+   smaller scroll buttons (#barterOfferScroll*, below). */
+#barterScrollLeftUp,
+#barterScrollRightUp {
+  position: absolute;
+  width: 23px;
+  height: 24px;
+  top: 56px;
+  background-image: url("art/intrface/di_up1.png");
+  background-size: 100% 100%;
+  cursor: pointer;
+}
+
+#barterScrollLeftDown,
+#barterScrollRightDown {
+  position: absolute;
+  width: 24px;
+  height: 25px;
+  top: 82px;
+  background-image: url("art/intrface/di_down1.png");
+  background-size: 100% 100%;
+  cursor: pointer;
+}
+
+#barterScrollLeftUp,
+#barterScrollLeftDown {
+  left: 189px; /* LOCAL 109 + INVENTORY_TRADE_WINDOW_X (80) */
+}
+
+#barterScrollRightUp,
+#barterScrollRightDown {
+  left: 422px; /* LOCAL 342 + INVENTORY_TRADE_WINDOW_X (80) */
+}
+
+/* Offer-table ("suggested items") scroll buttons — smaller, sit below the
+   outer-inventory scroll buttons. CE ref: inventory.cc:1390-1480 — left at
+   LOCAL (128,113)/(128,136), right at LOCAL (333,113)/(333,136) (mirrored
+   via KEY_PAGE_UP/DOWN vs KEY_CTRL_PAGE_UP/DOWN), both 22x23, FRM 49/50
+   (invupout.frm/invupin.frm) and 51/52 (invdnout.frm/invdnin.frm) — the
+   same "INVUPOUT"-family arrows used by the plain single-player inventory
+   screen, reused here. Same +80 (INVENTORY_TRADE_WINDOW_X) horizontal
+   offset applies as the outer-inventory buttons above. */
+#barterOfferScrollLeftUp,
+#barterOfferScrollRightUp {
+  position: absolute;
+  width: 22px;
+  height: 23px;
+  top: 113px;
+  background-image: url("art/intrface/invupout.png");
+  background-size: 100% 100%;
+  cursor: pointer;
+}
+
+#barterOfferScrollLeftDown,
+#barterOfferScrollRightDown {
+  position: absolute;
+  width: 22px;
+  height: 23px;
+  top: 136px;
+  background-image: url("art/intrface/invdnout.png");
+  background-size: 100% 100%;
+  cursor: pointer;
+}
+
+#barterOfferScrollLeftUp,
+#barterOfferScrollLeftDown {
+  left: 208px; /* LOCAL 128 + 80 */
+}
+
+#barterOfferScrollRightUp,
+#barterOfferScrollRightDown {
+  left: 413px; /* LOCAL 333 + 80 */
+}
+
+#barterOfferScrollLeftUp:active,
+#barterOfferScrollRightUp:active {
+  background-image: url("art/intrface/invupin.png");
+}
+
+#barterOfferScrollLeftDown:active,
+#barterOfferScrollRightDown:active {
+  background-image: url("art/intrface/invdnin.png");
+}
+
+/* Player/barterer body-view portraits ("the two screens"). CE ref:
+   inventory.cc:2039-2052 _display_body — player at (15,25), barterer/NPC at
+   (560,25), both 60x100, drawn directly into the full 640-wide window (no
+   +80 offset — these are NOT inside the inset gInventoryWindow).
+   CE renders the critter's actual standing sprite (player at SW, NPC at
+   its stored orientation); DH2 matches via renderBarterPortrait() (canvas-
+   based, 40×67 slot). Player portrait spins through 6 directions at 167ms/
+   step via startBarterPortraitAnimation(). */
+#barterBoxPlayerPortrait,
+#barterBoxMerchantPortrait {
+  position: absolute;
+  top: 45px;
+  width: 40px;
+  height: 67px;
+  color: #00ff00;
+  font-size: 0.7em;
+  text-align: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#barterBoxPlayerPortrait {
+  left: 29px;
+}
+
+#barterBoxMerchantPortrait {
+  left: 574px;
+}
+
+#barterScrollLeftUp:active,
+#barterScrollRightUp:active {
+  background-image: url("art/intrface/di_up2.png");
+}
+
+#barterScrollLeftDown:active,
+#barterScrollRightDown:active {
+  background-image: url("art/intrface/di_down2.png");
 }
 
 /* left (player) bartering table */
 #barterBoxLeft {
   position: absolute;
-  left: 248px; top: 12px;
-  width: 55px; height: 155px;
+  left: 244px;
+  top: 12px;
+  width: 60px;
+  height: 155px;
+  color: white;
   /*background-color: gray;*/
   overflow: hidden;
 }
@@ -439,8 +1459,11 @@ left: 472px; top: 75px;
 /* right (merchant) bartering table */
 #barterBoxRight {
   position: absolute;
-  left: 330px; top: 12px;
-  width: 55px; height: 155px;
+  left: 334px;
+  top: 12px;
+  width: 60px;
+  height: 155px;
+  color: white;
   /*background-color: gray;*/
   overflow: hidden;
 }
@@ -448,7 +1471,8 @@ left: 472px; top: 75px;
 /* monetary amount for right (merchant) bartering table */
 #barterBoxRightAmount {
   position: absolute;
-  left: 340px; top: 168px;
+  left: 340px;
+  top: 168px;
   color: white;
   font-size: 0.75em;
 }
@@ -456,7 +1480,8 @@ left: 472px; top: 75px;
 /* monetary amount for left (player) bartering table */
 #barterBoxLeftAmount {
   position: absolute;
-  left: 248px; top: 168px;
+  left: 248px;
+  top: 168px;
   color: white;
   font-size: 0.75em;
 }
@@ -464,8 +1489,11 @@ left: 472px; top: 75px;
 /* loot box */
 #lootBox {
   position: absolute;
-  left: 80px; top: 20px;
-  width: 537px; height: 376px;
+  /* 800×600-era offset; centered by .ui-stage. */
+  left: 80px;
+  top: 20px;
+  width: 537px;
+  height: 376px;
   visibility: hidden;
   background-image: url("art/intrface/loot.png");
 }
@@ -473,170 +1501,443 @@ left: 472px; top: 75px;
 /* left loot inventory */
 #lootBoxLeft {
   position: absolute;
-  left: 180px; top: 40px;
-  width: 64px; height: 290px;
+  left: 180px;
+  top: 40px;
+  width: 64px;
+  height: 290px;
   overflow: hidden;
 }
 
 /* right loot inventory */
 #lootBoxRight {
   position: absolute;
-  left: 300px; top: 40px;
-  width: 64px; height: 290px;
+  left: 300px;
+  top: 40px;
+  width: 64px;
+  height: 290px;
   overflow: hidden;
 }
 
+/* CE inventory.cc _setup_inventory (INVENTORY_WINDOW_TYPE_LOOT, the steal window too): each
+   list's large arrows, 22x23 — left list up / down at (128, 39) / (128, 62), right list at
+   (379, 39) / (379, 62); FRM 49/50/53 and 51/52/54 as in the inventory window */
+.lootScroll {
+  position: absolute;
+  width: 22px;
+  height: 23px;
+  background-size: 100% 100%;
+  z-index: 3;
+}
+#lootScrollLeftUp, #lootScrollLeftDown { left: 128px; }
+#lootScrollRightUp, #lootScrollRightDown { left: 379px; }
+.lootScrollUp { top: 39px; background-image: url("art/intrface/invupout.png"); }
+.lootScrollDown { top: 62px; background-image: url("art/intrface/invdnout.png"); }
+.lootScrollUp:active { background-image: url("art/intrface/invupin.png"); }
+.lootScrollDown:active { background-image: url("art/intrface/invdnin.png"); }
+.lootScrollUp.disabled { background-image: url("art/intrface/invupds.png"); }
+.lootScrollDown.disabled { background-image: url("art/intrface/invdnds.png"); }
+
 #lootBoxDoneButton {
   position: absolute;
-  left: 475px; top: 325px;
-  width: 26px; height: 26px;
+  left: 475px;
+  top: 325px;
+  width: 26px;
+  height: 26px;
   background-image: url("art/intrface/menuup.png");
 }
 
-#lootBoxDoneButton:hover { cursor: pointer; }
-#lootBoxDoneButton:active { background-image: url("art/intrface/menudown.png"); }
+#lootBoxDoneButton:hover {
+  cursor: pointer;
+}
+
+#lootBoxDoneButton:active {
+  background-image: url("art/intrface/menudown.png");
+}
 
 #lootBoxTakeAllButton {
   position: absolute;
-  left: 430px; top: 205px;
-  width: 39px; height: 41px;
+  left: 430px;
+  top: 205px;
+  width: 39px;
+  height: 41px;
   background-image: url("art/intrface/invmaup.png");
 }
 
-#lootBoxTakeAllButton:hover { cursor: pointer; }
-#lootBoxTakeAllButton:active { background-image: url("art/intrface/invmadn.png"); }
+#lootBoxTakeAllButton:hover {
+  cursor: pointer;
+}
+
+#lootBoxTakeAllButton:active {
+  background-image: url("art/intrface/invmadn.png");
+}
+
+/* DH1: Fallout 1's loot.frm (fallout1-ce inventry.cc): the lists outside —
+   INVENTORY_LOOT_LEFT / RIGHT_SCROLLER_X 46 / 424 (Y 35; DH2's +3 as above) —, the body views
+   inside (uiLoot.ts F1_LOOT_*_SCREEN); Done the little red button (lilredup / lilreddn, FRM 8 / 9)
+   at (288, 328); no Take All button (the A key only) */
+#lootBox.fo1 #lootBoxLeft { left: 46px; top: 38px; }
+#lootBox.fo1 #lootBoxRight { left: 427px; top: 38px; }
+#lootBox.fo1 #lootBoxTakeAllButton { display: none; }
+#lootBox.fo1 #lootBoxDoneButton {
+  left: 288px;
+  top: 328px;
+  width: 15px;
+  height: 16px;
+  background-image: url("art/intrface/lilredup.png");
+}
+#lootBox.fo1 #lootBoxDoneButton:active { background-image: url("art/intrface/lilreddn.png"); }
 
 #worldMapContainer {
-    position: absolute;
-    left: 0px; top: 0px;
-    width: 800px; height: 600px;
-    background-color: black;
-    display: none;
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 100%;
+  height: 100%;
+  background-color: black;
+  display: none;
 }
 
-#worldMapBox {    
-    position: absolute;
-    left: 80px; top: 60px;
-    width: 640px; height: 480px;
-    background-image: url("art/intrface/wmapbox.png");
+/* worldMapContainer hosts its own .ui-stage wrapper; the 800×600 frame     */
+/* centers its children (#worldMapBox + #worldMapWorld) in the viewport.   */
+
+#worldMapBox {
+  position: absolute;
+  left: 80px;
+  top: 60px;
+  width: 640px;
+  height: 480px;
+  background-image: url("art/intrface/wmapbox.png");
 }
+
+/* CE ref: worldmap.cc WM_WINDOW_DIAL_X=532, WM_WINDOW_DIAL_Y=48
+   wmdial.png: 1392×29, 24 frames of 58×29 (horizontal sprite sheet).
+   frmpixels.py wrote maxW=58 per frame; 24 frames × 58px = 1392px. */
+#worldMapDial {
+  position: absolute;
+  left: 532px;
+  top: 48px;
+  width: 58px;
+  height: 29px;
+  background-image: url("art/intrface/wmdial.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  overflow: hidden;
+}
+
+/* CE ref: worldmap.cc wmInterfaceRefreshDate — date/time display above the dial.
+   numbers.png: 360×17, 10 frames × 36px stride, each 9px of visible content.
+   months.png: 29×179, 12 months stacked vertically, each 15px stride, 14px visible.
+   All positions relative to #worldMapBox (640×480). */
+#wmDateArea {
+  position: absolute;
+  left: 487px;
+  top: 12px;
+}
+.wmDigit {
+  position: absolute;
+  width: 9px;
+  height: 17px;
+  background-image: url("art/intrface/numbers.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+/* Day: two digits at x=0,9 */
+#wmDay1  { left: 0px;   top: 0px; }
+#wmDay2  { left: 9px;   top: 0px; }
+/* Month name: 29×14 from months.png, 1px lower to align baseline */
+#wmMonth {
+  position: absolute;
+  left: 26px; top: 1px;
+  width: 29px; height: 14px;
+  background-image: url("art/intrface/months.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+/* Year: 4 digits right-to-left from x=98; result left-to-right at 62,71,80,89 */
+#wmYear1 { left: 62px;  top: 0px; }
+#wmYear2 { left: 71px;  top: 0px; }
+#wmYear3 { left: 80px;  top: 0px; }
+#wmYear4 { left: 89px;  top: 0px; }
+/* Time (HHMM): hour-tens, hour-ones, min-tens, min-ones at 107,116,125,134 */
+#wmTime1 { left: 107px; top: 0px; }
+#wmTime2 { left: 116px; top: 0px; }
+#wmTime3 { left: 125px; top: 0px; }
+#wmTime4 { left: 134px; top: 0px; }
 
 #worldmapViewButton {
-    position: absolute;
-    left: 519px; top: 440px;
-    width: 15px; height: 16px;
-    background-image: url("art/intrface/lilredup.png");
+  position: absolute;
+  left: 519px;
+  top: 440px;
+  width: 15px;
+  height: 16px;
+  background-image: url("art/intrface/lilredup.png");
 }
 
 #worldmapViewButton:active {
-    background-image: url("art/intrface/lilreddn.png");
+  background-image: url("art/intrface/lilreddn.png");
+}
+
+/* CE ref: worldmap.cc:6179 wmInterfaceRefreshCarStatus.
+   wmcarmve.frm (interface art 433) blit at WM_WINDOW_CAR_X=514, WM_WINDOW_CAR_Y=336 —
+   a 14-frame driving animation, 93x73 per frame (art/imageMap.json), cycled by
+   updateCarAnimation() in Worldmap.ts the same way updateDial() cycles wmdial.png.
+   wmscreen.frm (363) is the fixed screen bezel at WM_WINDOW_CAR_OVERLAY_X=499,
+   WM_WINDOW_CAR_OVERLAY_Y=330 (117x95) — always visible, like the dial's own
+   frame, never hidden. wmglobe.frm (366, 134x89) sits at the same overlay
+   position and shows only when not in car; the car animation replaces it.
+   All relative to #worldMapBox (640×480). Sizes are the real per-frame pixel
+   dimensions from art/imageMap.json, not guessed — a too-small box here would
+   silently crop the image instead of scaling it (background-size is auto). */
+#wmCarImage {
+  position: absolute;
+  left: 514px;
+  top: 336px;
+  width: 93px;
+  height: 73px;
+  background-image: url("art/intrface/wmcarmve.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+/* WM_WINDOW_GLOBE_OVERLAY_X/Y = 495/330 (worldmap.cc:80) */
+#wmGlobeImage {
+  position: absolute;
+  left: 495px;
+  top: 330px;
+  width: 134px;
+  height: 89px;
+  background-image: url("art/intrface/wmglobe.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+/* wmscreen.frm, the car-mode overlay — shown only in the car (updateCarUI). */
+#wmScreenFrame[hidden] { display: none; }
+#wmScreenFrame {
+  position: absolute;
+  left: 499px;
+  top: 330px;
+  width: 117px;
+  height: 95px;
+  background-image: url("art/intrface/wmscreen.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* CE ref: worldmap.cc:6219 wmInterfaceRefreshCarFuel — a 1 px column at
+   WM_WINDOW_CAR_FUEL_BAR_X/Y = 500/339, 70 px tall, drawn after (on top of) the
+   wmscreen overlay: palette 14 (#282828) where empty, and the filled part as
+   alternating rows of 196 (#64e464) and 14. */
+#wmCarFuelBarTrack {
+  position: absolute;
+  left: 500px;
+  top: 339px;
+  width: 1px;
+  height: 70px;
+  background: #282828;
+  z-index: 2;
+}
+#wmCarFuelBarTrack[hidden] { display: none; }
+#wmCarFuelBar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: repeating-linear-gradient(to bottom, #64e464 0, #64e464 1px, #282828 1px, #282828 2px);
 }
 
 #worldMapWorld {
-    position: absolute;
-    left: 105px; top: 82px;
-    width: 445px; height: 438px;
+  position: absolute;
+  left: 105px;
+  top: 82px;
+  width: 445px;
+  height: 438px;
+  overflow: hidden;
 }
 
 #areamap {
-    position: absolute;
-    left: 0px; top: 0px;
-    /*overflow: auto;*/
-    overflow: hidden;
-    width: 100%; height: 100%;
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  /*overflow: auto;*/
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
 }
 
+/* CE ref: worldmap.cc wmRefreshTabs — wmtabs.png is the decorative tab strip.
+   background-position offsets match CE's blit origin (left=-13, top=-27 relative
+   to the visible label window), clipped naturally to this element's 182px height. */
 #worldMapLabels {
-    position: absolute;
-    left: 503px; top: 133px;
-    width: 120px; height: 182px;
-    overflow: hidden;
+  position: absolute;
+  left: 503px;
+  top: 133px;
+  width: 120px;
+  height: 182px;
+  overflow: hidden;
+  background-image: url("art/intrface/wmtabs.png");
+  background-position: -13px -27px;
+  background-repeat: no-repeat;
+}
+#worldMapLabelsInner {
+  /* block container — labels stack naturally, scrolled via scrollTop on parent */
 }
 
-#worldMapLabelsBackground {
-    position: absolute;
-    left: -13px; top: -27px;
-    width: 145px; height: 480px;
-    background-image: url("art/intrface/wmtabs.png");
+/* CE ref: worldmap.cc WM_TOWN_LIST_SCROLL_UP_X=480,Y=137 / DOWN_Y=152
+   Art: uparwoff/uparwon (FID 199/200), dnarwoff/dnarwon (FID 181/182), 11×14px */
+#wmLabelScrollUp {
+  position: absolute;
+  left: 480px;
+  top: 137px;
+  width: 11px;
+  height: 14px;
+  background-image: url("art/intrface/uparwoff.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+#wmLabelScrollUp:active {
+  background-image: url("art/intrface/uparwon.png");
+}
+#wmLabelScrollDown {
+  position: absolute;
+  left: 480px;
+  top: 152px;
+  width: 11px;
+  height: 14px;
+  background-image: url("art/intrface/dnarwoff.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+#wmLabelScrollDown:active {
+  background-image: url("art/intrface/dnarwon.png");
 }
 
 .worldMapLabel {
-    position: absolute;
-    left: 3px;
-    width: 110px; height: 24px;
+  position: relative;
+  left: 3px;
+  width: 110px;
+  height: 27px;
 }
 
 .worldMapLabelImage {
-    position: absolute;
-    left: 21px; top: 2px;
-    width: 82px; height: 18px;
+  position: absolute;
+  left: 21px;
+  top: 2px;
+  width: 82px;
+  height: 18px;
 }
 
 .worldMapLabelButton {
-    position: absolute;
-    left: 0px; top: 2px;
-    width: 15px; height: 16px;
-    background-image: url("art/intrface/lilredup.png");
+  position: absolute;
+  left: 0px;
+  top: 2px;
+  width: 15px;
+  height: 16px;
+  background-image: url("art/intrface/lilredup.png");
 }
 
 .worldMapLabelButton:active {
-    background-image: url("art/intrface/lilreddn.png");
+  background-image: url("art/intrface/lilreddn.png");
 }
 
 .worldmapEntrance {
-    position: absolute;
-    width: 100px;
-    height: 32px;
-    color: #00FF00;
+  position: absolute;
+  width: 100px;
+  height: 32px;
+  color: #00FF00;
 }
 
 .worldmapEntranceHotspot {
-    width: 25px; height: 13px;
-    background-image: url("art/intrface/hotspot1.png");
+  width: 25px;
+  height: 13px;
+  background-image: url("art/intrface/hotspot1.png");
 }
 
 .worldmapEntranceHotspot:active {
-    background-image: url("art/intrface/hotspot2.png");
+  background-image: url("art/intrface/hotspot2.png");
+}
+
+#pipBoyContainer {
+  position: absolute;
+  /* Centered horizontally in 800×600 uiStage, bottom-flush with 99px HUD:
+     left = (800-640)/2 = 80, top = 600 - 99 - 480 = 21. */
+  left: 80px;
+  top: 21px;
+  width: 640px;
+  height: 480px;
+  background-image: url("art/intrface/pip.png");
+  background-size: 640px 480px;
+  z-index: 100;
 }
 
 #elevatorBox {
-    position: absolute;
-    width: 230px; height: 284px;
-    left: 285px; top: 158px; /* center */
-    visibility: hidden;
+  position: absolute;
+  width: 230px;
+  height: 284px;
+  /* 800×600-era offset; centered by .ui-stage. */
+  left: 285px;
+  top: 158px;
+  /* center */
+  visibility: hidden;
 
-    /* background-image varies per elevator type */
+  /* background-image varies per elevator type */
 }
 
 #elevatorLabel {
-    position: absolute;
-    width: 107px; height: 248px;
-    left: 0px; top: 37px;
-    visibility: hidden;
+  position: absolute;
+  width: 107px;
+  height: 248px;
+  left: 0px;
+  top: 37px;
+  visibility: hidden;
 
-    /* background-image varies per elevator type */
+  /* background-image varies per elevator type */
 }
 
+/* CE ref: elevator.cc — gauge blitted at x=121, y=41 within elevator background.
+   gaj000.png: 92×715, 13 frames of 92×55 (vertical sprite sheet, frame 0=top floor). */
 #elevatorPositioner {
-    /**/
+  position: absolute;
+  left: 121px;
+  top: 41px;
+  width: 92px;
+  height: 55px;
+  background-image: url("art/intrface/gaj000.png");
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
 }
 
 .elevatorButton {
-    position: absolute;
-    width: 48px; height: 50px;
-    left: 16px; /* left/x constant for all elevator buttons, top/y changes */
-    visibility: hidden;
-    background-image: url("art/intrface/ebut_out.png");
+  position: absolute;
+  width: 48px;
+  height: 50px;
+  left: 16px;
+  /* left/x constant for all elevator buttons, top/y changes */
+  visibility: hidden;
+  background-image: url("art/intrface/ebut_out.png");
 }
 
 .elevatorButton:active {
-    background-image: url("art/intrface/ebut_in.png");
+  background-image: url("art/intrface/ebut_in.png");
 }
 
-#elevatorButton1 { top: 42px; }
-#elevatorButton2 { top: 102px; }
-#elevatorButton3 { top: 162px; }
-#elevatorButton4 { top: 222px; }
+#elevatorButton1 {
+  top: 42px;
+}
+
+#elevatorButton2 {
+  top: 102px;
+}
+
+#elevatorButton3 {
+  top: 162px;
+}
+
+#elevatorButton4 {
+  top: 222px;
+}
 
 /* ------- */
 /* world map */
@@ -648,137 +1949,368 @@ left: 472px; top: 75px;
 }*/
 
 #worldmap {
-    position: absolute;
-    left: 0px; top: 0px;
-    /*overflow: auto;*/
-    overflow: hidden;
-    width: 100%; height: 100%;
-    /* */
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  /* Full 1400×1500 map — clipped by #worldMapWorld overflow:hidden.
+     Panned via transform:translate in Worldmap.ts updateWorldmapPlayer(). */
+  width: 1400px;
+  height: 1500px;
 }
 
 #worldmapImage {
-    position: absolute; left: 0px; top: 0px;
-    /*background-image: url("worldmap.png");*/
-    /*width: 525px; height: 450px;*/
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  /*background-image: url("worldmap.png");*/
+  /*width: 525px; height: 450px;*/
 }
 
 .area {
-    position: absolute;
-    z-index: 1;
+  position: absolute;
+  z-index: 1;
 }
 
 .areaLabel {
-    position: absolute;
-    font-family: sans-serif;
-    color: #00FF00;
+  position: absolute;
+  font-family: sans-serif;
+  color: #00FF00;
+  /* CE: centred under the sphere, 3 px below it, with a shadow (FONT_SHADOW) */
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 #000;
 }
 
 .areaCircle {
-    position: absolute;
-    /*width: 100px; height: 100px;*/
-    border: 2px solid #00FF00;
-    border-radius: 50%; /* circle */
-    background: #007F00;
-    opacity: 0.25;
+  position: absolute;
+  /* CE wmInterfaceDrawCircleOverlay: _dark_translucent_trans_buf_to_buf with
+     circleBlendTable = _getColorBlendTable(_colorTable[992]) — the sphere's gray step
+     blends the map toward green (992 = rgb555 0,31,0). A luminance mask of the
+     wrldsprN sprite over a green fill gives the same weighting. */
+  background-color: #00f800;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-mode: luminance;
+  mask-mode: luminance;
 }
 
-.areaSize-small { width: 8px; height: 8px; }
-.areaSize-medium { width: 32px; height: 32px; }
-.areaSize-large { width: 64px; height: 64px; }
+.areaSize-small {
+  width: 12px;
+  height: 12px;
+  -webkit-mask-image: url("art/intrface/wrldspr0.png");
+  mask-image: url("art/intrface/wrldspr0.png");
+}
+
+.areaSize-medium {
+  width: 25px;
+  height: 25px;
+  -webkit-mask-image: url("art/intrface/wrldspr1.png");
+  mask-image: url("art/intrface/wrldspr1.png");
+}
+
+.areaSize-large {
+  width: 49px;
+  height: 49px;
+  -webkit-mask-image: url("art/intrface/wrldspr2.png");
+  mask-image: url("art/intrface/wrldspr2.png");
+}
 
 .worldmapSquare {
-    position: absolute;
-    width: 51px; height: 51px;
+  position: absolute;
+  width: 51px;
+  height: 51px;
 }
 
-.worldmapSquare-undiscovered { background-color: black; z-index: 2; }
-.worldmapSquare-discovered { background-color: black; display: none; }
-.worldmapSquare-seen { background-color: black; opacity: 0.5; }
+.worldmapSquare-undiscovered {
+  background-color: black;
+  z-index: 2;
+}
+
+.worldmapSquare-discovered {
+  background-color: black;
+  display: none;
+}
+
+.worldmapSquare-seen {
+  background-color: black;
+  opacity: 0.5;
+}
 
 /* The player marker on the world map. Hidden until travelling. */
 #worldmapPlayer {
-    position: absolute;
-    width: 25px; height: 13px;
-    background-repeat: no-repeat;
-    background-image: url("art/intrface/wmaploc.png");
-    /*visibility: hidden;*/
-    z-index: 100;
+  position: absolute;
+  /* CE centres the location / encounter marker on the party: a 17x17 box with the
+     image centred (placePartyMarker puts the box at party - 8) */
+  width: 17px;
+  height: 17px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-image: url("art/intrface/wmaploc.png");
+  /*visibility: hidden;*/
+  z-index: 100;
 }
 
 /* Target. Changes into a hotspot when reached by the player. */
 #worldmapTarget {
-    position: absolute;
-    width: 25px; height: 13px;
-    background-repeat: no-repeat;           
-    z-index: 100;
+  position: absolute;
+  width: 25px;
+  height: 13px;
+  background-repeat: no-repeat;
+  z-index: 100;
+}
+
+/* Restricts the clickable area to the hotspot1.png/hotspot2.png triangle's
+   actual silhouette (traced from the source pixels: full-width top edge
+   tapering linearly to a point at bottom-center) instead of the full 25x13
+   bounding rect, whose corners render transparent. Applied only while the
+   hotspot triangle is shown — not for the wmaptarg.png crosshair state,
+   which is a different (radially symmetric) shape. */
+#worldmapTarget.wmHotspotShape {
+  clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
 }
 
 #calledShotBox {
-    position: absolute;
-    left: 135px; top: 135px;
-    width: 504px; height: 309px;
-    display: none;
-    background-image: url("art/intrface/called.png");
+  position: absolute;
+  /* 800×600-era offset; centered by .ui-stage. */
+  left: 135px;
+  top: 135px;
+  width: 504px;
+  height: 309px;
+  display: none;
+  background-image: url("art/intrface/called.png");
 }
 
 #calledShotBackground {
-    position: absolute;
-    left: 170px; top: 31px;
-    width: 170px; height: 225px;
-    /*border: 1px solid cyan;*/
-    background-image: url("art/critters/masratna.png");
+  position: absolute;
+  left: 170px;
+  top: 31px;
+  width: 170px;
+  height: 225px;
+  /*border: 1px solid cyan;*/
+  background-image: url("art/critters/masratna.png");
 }
 
 #calledShotCancelBtn {
-    position: absolute;
-    left: 208px; top: 268px;
-    width: 15px; height: 16px;
-    background-image: url("art/intrface/lilredup.png");
+  position: absolute;
+  left: 208px;
+  top: 268px;
+  width: 15px;
+  height: 16px;
+  background-image: url("art/intrface/lilredup.png");
 }
 
 #calledShotCancelBtn:active {
-    background-image: url("art/intrface/lilreddn.png");
+  background-image: url("art/intrface/lilreddn.png");
 }
 
+/* CE combat.cc _draw_loc_: the left column's names start at x 74, the right column's end at
+   x 431 (right-aligned), on rows _call_ty - 86 */
 .calledShotLabel {
-    position: absolute;
-    width: 100px;
-    color: #00FF00;
-    font-size: small;
+  position: absolute;
+  white-space: nowrap;
+  color: #00FF00;
+  font-size: small;
 }
 
+/* CE combat.cc _draw_loc_on_ / _draw_loc_off: the location under the mouse in _colorTable[31744] (red),
+   back to green (992) when the mouse leaves */
 .calledShotLabel:hover {
-    cursor: pointer;
+  cursor: pointer;
+  color: #fc0000 !important;
 }
 
 .calledShotChance {
-    position: absolute;
-    width: 25px; height: 25px;
-    /*border: 1px solid cyan;*/
+  position: absolute;
+  width: 25px;
+  height: 25px;
+  /*border: 1px solid cyan;*/
 }
 
 /* right side of called shot screen */
-#calledShot-torso-chance { right: 26px; top: 35px; }
-#calledShot-torso-label { left: 380px; top: 30px; }
+#calledShot-torso-chance {
+  right: 26px;
+  top: 35px;
+}
 
-#calledShot-groin-chance { right: 26px; top: 102px; }
-#calledShot-groin-label { left: 380px; top: 90px; }
+#calledShot-torso-label {
+  right: 73px;
+  text-align: right;
+  top: 30px;
+}
 
-#calledShot-leftArm-chance { right: 26px; top: 164px; }
-#calledShot-leftArm-label { left: 360px; top: 160px; }
+#calledShot-groin-chance {
+  right: 26px;
+  top: 102px;
+}
 
-#calledShot-leftLeg-chance { right: 26px; top: 230px; }
-#calledShot-leftLeg-label { left: 370px; top: 225px; }
+#calledShot-groin-label {
+  right: 73px;
+  text-align: right;
+  top: 95px;
+}
+
+#calledShot-leftArm-chance {
+  right: 26px;
+  top: 164px;
+}
+
+#calledShot-leftArm-label {
+  right: 73px;
+  text-align: right;
+  top: 160px;
+}
+
+#calledShot-leftLeg-chance {
+  right: 26px;
+  top: 230px;
+}
+
+#calledShot-leftLeg-label {
+  right: 73px;
+  text-align: right;
+  top: 225px;
+}
 
 /* left side */
-#calledShot-head-chance { left: 33px; top: 35px; }
-#calledShot-head-label { left: 75px; top: 30px; }
+#calledShot-head-chance {
+  left: 33px;
+  top: 35px;
+}
 
-#calledShot-eyes-chance { left: 33px; top: 102px; }
-#calledShot-eyes-label { left: 75px; top: 95px; }
+#calledShot-head-label {
+  left: 74px;
+  top: 30px;
+}
 
-#calledShot-rightArm-chance { left: 33px; top: 164px; }
-#calledShot-rightArm-label { left: 75px; top: 160px; }
+#calledShot-eyes-chance {
+  left: 33px;
+  top: 102px;
+}
 
-#calledShot-rightLeg-chance { left: 33px; top: 230px; }
-#calledShot-rightLeg-label { left: 75px; top: 225px; }
+#calledShot-eyes-label {
+  left: 74px;
+  top: 95px;
+}
+
+#calledShot-rightArm-chance {
+  left: 33px;
+  top: 164px;
+}
+
+#calledShot-rightArm-label {
+  left: 74px;
+  top: 160px;
+}
+
+#calledShot-rightLeg-chance {
+  left: 33px;
+  top: 230px;
+}
+
+#calledShot-rightLeg-label {
+  left: 74px;
+  top: 225px;
+}
+
+/* Hide OS cursor over the game canvas — Fallout renders its own cursor via WebGL */
+#cnv {
+  cursor: none !important;
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Let JS manage the actual width/height (set to innerWidth/innerHeight)
+     but also fill the container by default so there's never a gap before
+     the first resize tick. */
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#textOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* CE: every window shows the game's arrow (gameMouseSetCursor(MOUSE_CURSOR_ARROW): main menu,
+   character selector / editor, options, preferences, load / save, skilldex, inventory, dialogue,
+   …). The page-wide rule replaces a list of windows that left the system cursor on the rest.
+   The game view draws its own cursor (#cnv: none); more specific rules keep the HUD's scroll
+   arrows, the dialogue reply arrows and the movie screen's hidden cursor. */
+html,
+body,
+body * {
+  cursor: url('art/intrface/stdarrow.png') 0 0, default !important;
+}
+
+/* CE inventory.cc inventoryOpen / the loot and barter windows: the pointing hand (FRM 286 HAND,
+   hotspot = its frame offset 0,0) is the inventory windows' cursor (inventorySetCursor) */
+#inventoryBox,
+#inventoryBox *,
+#lootBox,
+#lootBox *,
+#barterBox,
+#barterBox * {
+  cursor: url('art/intrface/hand.png') 0 0, default !important;
+}
+
+/* CE game_dialog.cc _reply_arrow_up / _down: a reply too long for its window */
+#dialogueContainer #dialogueBoxReply.replyScrollUp {
+  cursor: url('art/intrface/suparrow.png') 7 7, n-resize !important;
+}
+#dialogueContainer #dialogueBoxReply.replyScrollDown {
+  cursor: url('art/intrface/sdnarrow.png') 7 7, s-resize !important;
+}
+
+/* CE gameMoviePlay: the mouse is hidden while a movie plays */
+#gameMovieScreen,
+#gameMovieScreen * {
+  cursor: none !important;
+}
+/* CE inventory.cc _inven_pickup: while an item is dragged its picture (dragdrop.ts, the image
+   following the mouse) is the cursor */
+body.dh2ItemDrag,
+body.dh2ItemDrag *,
+body.dh2ItemDrag #inventoryBox *,
+body.dh2ItemDrag #lootBox *,
+body.dh2ItemDrag #barterBox * {
+  cursor: none !important;
+}
+
+/* World map panning (src/worldmap/Worldmap.ts setScrollCursor): the scroll arrow of the direction
+   while the map pans — CE wmInterfaceScroll's cursors */
+body[data-wmscroll="n"],
+body[data-wmscroll="n"] * {
+  cursor: url('art/intrface/scrnorth.png') 15 0, default !important;
+}
+body[data-wmscroll="ne"],
+body[data-wmscroll="ne"] * {
+  cursor: url('art/intrface/scrneast.png') 27 0, default !important;
+}
+body[data-wmscroll="e"],
+body[data-wmscroll="e"] * {
+  cursor: url('art/intrface/screast.png') 24 16, default !important;
+}
+body[data-wmscroll="se"],
+body[data-wmscroll="se"] * {
+  cursor: url('art/intrface/scrseast.png') 27 27, default !important;
+}
+body[data-wmscroll="s"],
+body[data-wmscroll="s"] * {
+  cursor: url('art/intrface/scrsouth.png') 16 25, default !important;
+}
+body[data-wmscroll="sw"],
+body[data-wmscroll="sw"] * {
+  cursor: url('art/intrface/scrswest.png') 0 27, default !important;
+}
+body[data-wmscroll="w"],
+body[data-wmscroll="w"] * {
+  cursor: url('art/intrface/scrwest.png') 0 16, default !important;
+}
+body[data-wmscroll="nw"],
+body[data-wmscroll="nw"] * {
+  cursor: url('art/intrface/scrnwest.png') 0 0, default !important;
+}
