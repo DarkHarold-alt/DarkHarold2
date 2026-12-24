@@ -324,6 +324,8 @@ none of that.
 
 ## 4. Prototype
 
+- `index.html` (`src/import/startPage.ts`, 2026-12-25) — start page: a card per game, **Play** when it is
+  imported or the pipeline's files are on the server, else **Import**.
 - `import.html` — drop zone (files or the whole install folder; `.dat` files sorted in CE load
   order, `f2_res.dat` / `sfall.dat` skipped as in `setup.py`, `sound/music/*.acm` and loose
   `data/**` files laid over the archives as CE's data folder), options (sound, a map subset),

@@ -1,5 +1,5 @@
 # GitHub Pages: the engine only (HTML, compiled js/, lib/, shaders/, the tracked lut/ and img/ files) —
-# no game data. Players open import.html there and drop their own Fallout 2 files; the browser converts
+# no game data. Players open index.html there, go to import.html and drop their own Fallout 2 files; the browser converts
 # them into its private storage (wiki/browser_import_plan.md) and nothing is uploaded.
 # Needs Settings → Pages → Source: "GitHub Actions".
 name: pages
@@ -32,7 +32,7 @@ jobs:
             - name: Collect the site (code only)
               run: |
                   mkdir -p _site/lut
-                  cp play.html import.html sw.js ui.css favicon.ico _site/
+                  cp index.html play.html import.html sw.js ui.css favicon.ico _site/
                   cp LICENSE.txt LICENSE-CE.md NOTICE.md CREDITS.md _site/
                   cp -r js lib img shaders _site/
                   cp $(git ls-files lut) _site/lut/

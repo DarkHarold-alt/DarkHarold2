@@ -13,14 +13,13 @@ You bring your own copy of the game ([GOG](https://www.gog.com/en/game/fallout_2
 
 ## Play in the browser — nothing to install
 
-1. Open **[DarkHarold2 — import your game](https://darkharold-alt.github.io/DarkHarold2/import.html)**
-   (Chrome or Edge recommended).
+1. Open **[DarkHarold2](https://darkharold-alt.github.io/DarkHarold2/)** (Chrome or Edge recommended) and click **Import** under your game.
 2. Drag your game folder onto the page (or click and pick it): **Fallout 2**, **Fallout 1** or the **1997 Fallout
    demo**. The page recognises which one it is.
-3. Wait a few minutes while the browser converts it, then click **Play**.
+3. Click **Convert**, wait a few minutes, then click **Play**.
 
 The conversion runs only once per game: the result stays in your browser's private storage and is never uploaded.
-All three can be installed side by side. Next time, open the game directly:
+All three can be installed side by side. Next time, choose the game on the [start page](https://darkharold-alt.github.io/DarkHarold2/), or open it directly:
 
 | Game | Address |
 |---|---|
@@ -56,8 +55,7 @@ npm install
 npm start
 ```
 
-Then open **http://localhost:8000/import.html**, drop your game folder there as above and click **Play**.
-After that, **http://localhost:8000/play.html** starts Fallout 2 (`#game=dh1` Fallout 1, `#game=dh1demo` the demo).
+Then open **http://localhost:8000**, choose your game and import it as above. After that, the same page starts it.
 `Ctrl+C` in the terminal stops the server.
 
 ## Run it yourself — with Python (the full asset pipeline)
@@ -89,7 +87,7 @@ npm start
 python -m http.server 8000
 ```
 
-and open **http://localhost:8000/play.html** (`#game=dh1` / `#game=dh1demo` for Fallout 1 / the demo).
+and open **http://localhost:8000** to choose the game.
 
 ## Trouble?
 

@@ -1,6 +1,6 @@
 // `npm start`: serves the project folder on http://localhost:8000 (no Python needed) and prints the
-// page to open: play.html when the Python pipeline's game data is there (maps/), else import.html,
-// where the browser converts the player's own Fallout 2 files (README.md). Node's own http module
+// page to open: the start page (index.html), which offers Play for every game whose data is there and
+// the browser import (import.html) for the others (README.md). Node's own http module
 // only — no runtime npm modules (CLAUDE.md).
 //
 //   node tools/serve.mjs [--port 8000]      (environment: PORT)
@@ -69,14 +69,7 @@ server.on('error', (e) => {
 
 server.listen(port, '127.0.0.1', () => {
     const base = `http://localhost:${port}/`
-    const hasData = existsSync(join(root, 'maps'))
     if (!existsSync(join(root, 'js', 'main.js'))) console.log('No js/ yet: run `npm run build` first.')
-    console.log(`DarkHarold2 is served at ${base}`)
-    console.log(
-        hasData
-            ? `  Play:   ${base}play.html  (game data from the Python pipeline found)`
-            : `  Start:  ${base}import.html  (drop your Fallout 2 folder there; once, then it plays)`,
-    )
-    if (hasData) console.log(`  Import: ${base}import.html  (the browser import instead)`)
+    console.log(`DarkHarold2: open ${base} and choose a game`)
     console.log('Ctrl+C stops the server.')
 })
