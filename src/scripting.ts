@@ -1398,8 +1398,26 @@ export function processMapTransition(waitForPrefetch = false): boolean {
 // script returned (with the dialogue over), in CE's order; the dialogue request between.
 type ScriptRequestKind = 'combat' | 'townMap' | 'worldMap' | 'explosion' | 'endgame'
 const scriptRequests = new Map<ScriptRequestKind, () => void>()
-export function requestScript(kind: ScriptRequestKind, run: () => void): void {
+// CE gScriptsRequestedCSD.attacker: who asked for the fight
+let combatRequestAttacker: Obj | null = null
+export function requestScript(kind: ScriptRequestKind, run: () => void, attacker?: Obj): void {
     scriptRequests.set(kind, run) // CE keeps one of each (the last request's data)
+    if (kind === 'combat') {
+        combatRequestAttacker = attacker ?? null
+    }
+}
+/** CE scripts.cc scriptRemove → _scripts_clear_combat_requests: when a script goes, a fight its
+ *  owner asked for goes too. On a map change (map.cc mapLoad → object.cc _obj_remove_all →
+ *  _scr_remove_all) that is every script but the dude's and the party's (SCRIPT_FLAG_0x10), so
+ *  an encounter map's fight never starts on the next map (CA360). An attacker without a script
+ *  goes too: CE's main loop (main.cc: scriptsHandleRequests before mapHandleTransition) starts
+ *  every request before a transition, DH2 leaves by an exit grid from the walk itself. */
+export function clearCombatRequestsOfRemovedScripts(kept: (o: Obj) => boolean): void {
+    const a = combatRequestAttacker
+    if (scriptRequests.has('combat') && a && !kept(a)) {
+        scriptRequests.delete('combat')
+        combatRequestAttacker = null
+    }
 }
 function runScriptRequest(kind: ScriptRequestKind): void {
     const run = scriptRequests.get(kind)
@@ -1407,6 +1425,9 @@ function runScriptRequest(kind: ScriptRequestKind): void {
         return
     }
     scriptRequests.delete(kind)
+    if (kind === 'combat') {
+        combatRequestAttacker = null
+    }
     try {
         run()
     } catch (e) {
@@ -1433,6 +1454,7 @@ export function processScriptRequests(): void {
         runScriptRequest('combat')
     } else {
         scriptRequests.delete('combat')
+        combatRequestAttacker = null
     } // in combat attack_setup / attack_complex only engage
     runScriptRequest('townMap') // DH1: fallout1-ce scripts.cc, SCRIPT_REQUEST_TOWN_MAP first
     runScriptRequest('worldMap')
@@ -1447,6 +1469,7 @@ export function processEndgameRequest(): void {
 // gameReset / map change: pending requests go
 export function clearScriptRequests(): void {
     scriptRequests.clear()
+    combatRequestAttacker = null
 }
 
 export function processDialogueRequest(): boolean {
