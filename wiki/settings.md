@@ -282,7 +282,8 @@ Gameplay and World map, each marked DH2 or CE. A click on a value goes to the ne
 demo, without the World map group (Fallout 1's world map does not read those switches).
 
 - Entries: `src/uiOptions/dh2SettingsTable.ts` (key, texts, DH2 and CE value, choices). Every `CE_PROFILE` switch
-  whose DH2 default differs from CE is there, plus `light_shading`, `damage_formula` and `encounter_rate`.
+  whose DH2 default differs from CE is there, plus `light_shading`, `damage_formula`,
+  `engine_fixes` (off by default) and `encounter_rate`.
 - Changes apply at once through `applyDh2` (`fallout2Cfg.ts`), except where the menu says otherwise (`menu_text`:
   after a reload; `stand_offset`: from the next map), and are kept in `localStorage` (`dh2_settings`; DH1:
   `dh2_settings-dh1`). Only changed switches are stored; at start-up they go on top of `fallout2.cfg`.
