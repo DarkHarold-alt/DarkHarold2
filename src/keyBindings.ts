@@ -112,6 +112,25 @@ function heartKeyName(value: string): string | null {
     return /^[a-z0-9 ]$/.test(k) ? k : null
 }
 
+// The DH2 settings menu (src/uiSettingsMenu.ts; not in CE): F2, moved with [keys] dh2_settings=.
+// F2 is CE's volume down, which stays on Shift+F2 — and on F2 itself once the menu is moved.
+const SETTINGS_ACTION = 'dh2_settings'
+const SETTINGS_KEY = 'F2'
+let settingsKey = SETTINGS_KEY
+
+/** Does this press open (or close) the settings menu? An action that [keys] put on F2 keeps it. */
+export function isSettingsKey(e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>): boolean {
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) {
+        return false
+    }
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    if (key !== settingsKey) {
+        return false
+    }
+    const action = byKey.get(key)
+    return key !== SETTINGS_KEY || action === undefined || action === 'volume_down'
+}
+
 let gameKeys: Record<string, string> = { ...CE_GAME_KEYS }
 let byKey = new Map<string, string>() // pressed key → action
 
@@ -145,6 +164,7 @@ export function bindGameKey(action: string, value: string): boolean {
 /** Back to CE's layout (tests). */
 export function resetGameKeys(): void {
     gameKeys = { ...CE_GAME_KEYS }
+    settingsKey = SETTINGS_KEY
     rebuild()
 }
 
@@ -197,6 +217,15 @@ export function applyKeysSection(keys: { [name: string]: string } | undefined): 
     for (const raw in keys) {
         const name = raw.trim().toLowerCase()
         const value = keys[raw]
+        if (name === SETTINGS_ACTION) {
+            const key = parseKeyName(value)
+            if (key === null) {
+                bad.push(`${raw}=${value}`)
+            } else {
+                settingsKey = key
+            }
+            continue
+        }
         if (CE_GAME_KEYS[name] !== undefined) {
             if (!bindGameKey(name, value)) {
                 bad.push(`${raw}=${value}`)

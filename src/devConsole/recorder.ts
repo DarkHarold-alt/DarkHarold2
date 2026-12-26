@@ -36,6 +36,7 @@ import {
     addMapReadyListener,
     addNewGameListener,
     addReplayStartListener,
+    addSettingsChangedListener,
     isReplaying,
     setActionSink,
     setFrameListener,
@@ -382,6 +383,20 @@ function historyForSave(): SaveHistory | undefined {
 /** Make `rec` the current __recording (an imported bug report's piece). */
 export function setLastRecording(rec: Recording): void {
     last = rec
+}
+
+/** The settings menu turned record_actions off: the running piece ends and its history is let go, so
+ *  the next save has neither (a startRecording() piece goes on, as it does with record_actions=0).
+ *  Turned on, the next load or NEW GAME starts a piece. */
+function onSettingsChanged(): void {
+    if (Config.engine.recordActions) {
+        return
+    }
+    pendingNewGame = false
+    if (current && current.origin !== 'manual') {
+        endPiece()
+        history = { chunks: [], count: 0, minutes: 0 }
+    }
 }
 
 function onNewGame(): void {
@@ -788,6 +803,7 @@ export function registerRecorderCommands(): void {
     addGameLoadedListener(onGameLoaded)
     addNewGameListener(onNewGame)
     addMapReadyListener(onMapReady)
+    addSettingsChangedListener(onSettingsChanged)
     addReplayStartListener(() => {
         if (current) {
             endPiece() // the replay replaces this game

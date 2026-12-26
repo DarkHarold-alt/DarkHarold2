@@ -23,6 +23,8 @@
 //   i = INTRO, n = NEW GAME, l = LOAD GAME, o = OPTIONS, c = CREDITS, e/ESC = EXIT
 
 import { createOverlay, removeOverlay, showCredits } from './endgame/slideRender.js'
+import { isSettingsKey } from './keyBindings.js'
+import { openSettingsMenu } from './uiSettingsMenu.js'
 import { changeBrightness, openPrefsPanel } from './uiOptions.js'
 import {
     gameMovieFadeOut,
@@ -198,7 +200,8 @@ export function initMainMenu(newGameCb: () => void): void {
     Object.assign(footerRight.style, { position: 'absolute', right: '25px', top: '460px', pointerEvents: 'none' })
     font0.onLoad(() => {
         footerLeft.appendChild(font0.renderText(`DarkHarold2 - ${DH2_VERSION}`, MENU_TEXT))
-        setupLine.appendChild(font0.renderText(describeScriptSetup(scriptSetupOf(Config.scripting)), MENU_TEXT))
+        const setup = `${describeScriptSetup(scriptSetupOf(Config.scripting))} | F2: settings`
+        setupLine.appendChild(font0.renderText(setup, MENU_TEXT))
         footerRight.appendChild(font0.renderText(isDh1() ? 'FALLOUT 1.1' : 'FALLOUT II 1.02', MENU_TEXT))
     })
     frameElem.appendChild(setupLine)
@@ -225,6 +228,14 @@ document.addEventListener('keyup', (e) => {
 
 function handleKey(e: KeyboardEvent): void {
     if (!overlayElem || overlayElem.style.display === 'none') {
+        return
+    }
+
+    // DH2's settings menu
+    if (isSettingsKey(e)) {
+        menuSound('nmselec1')
+        openSettingsMenu()
+        e.preventDefault()
         return
     }
 

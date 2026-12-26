@@ -49,8 +49,9 @@ replaySave("before the bridge")   // replay how you got to that save, report dif
 exportBugReport("the guard walks through the wall")   // one file with everything for a bug
 ```
 
-Turn it off with `record_actions=0` in the `[dh2]` section of `fallout2.cfg` (CE behaviour: no
-recording, the RNG keeps its single seed).
+Turn it off in the settings menu (`F2` → Saves → Record every action), or with `record_actions=0` in the
+`[dh2]` section of `fallout2.cfg` (CE behaviour: no recording, the RNG keeps its single seed). From the menu it
+stops at once: the next save has no recording and no history.
 
 ---
 
@@ -226,7 +227,8 @@ A save over 20 MB is marked `(large)`. What makes saves big:
 
 Browsers give IndexedDB hundreds of MB, so this is about write speed and export size, not running
 out of room. If saves grow too large: start a fresh chain with `startRecording()` (its history
-starts empty), or set `record_actions=0`.
+starts empty), or turn recording off (`F2` → Saves). A save that already carries a history keeps it
+until you load it with recording off and save over it.
 
 ---
 

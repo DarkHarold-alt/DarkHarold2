@@ -19,6 +19,7 @@ export type DragWindow =
     | 'perks'
     | 'dialogBox'
     | 'preferences'
+    | 'settings'
 export const DRAG_WINDOWS: DragWindow[] = [
     'inventory',
     'character',
@@ -37,6 +38,7 @@ export const DRAG_WINDOWS: DragWindow[] = [
     'perks',
     'dialogBox',
     'preferences',
+    'settings',
 ]
 
 export const Config = {
