@@ -47,6 +47,7 @@ import { setAmountOverrides, uiGetAmount, uiSwapItem } from './swap.js'
 import { getMessage } from '../util.js'
 import { assetUrl } from '../modAssets.js'
 import { frameCell } from '../renderer.js'
+import { drawSheetFrame, itemImageLimits } from '../ui/artImage.js'
 
 // CE ref: inventory.cc:1982-2070 _display_body — draws a critter's standing
 // FRM sprite into a portrait slot (60×100 box). Player uses ROTATION_SW (3)
@@ -114,7 +115,7 @@ export function renderBarterPortrait(
             dh = fh * scale
         const dx = (40 - dw) / 2,
             dy = centerVertically ? (67 - dh) / 2 : 67 - dh
-        ctx.drawImage(img, sx, sy, fw, fh, dx, dy, dw, dh)
+        drawSheetFrame(ctx, img, info!, { sx, sy, w: fw, h: fh }, { x: dx, y: dy, w: dw, h: dh })
     }
 
     const img = assets.images?.[art] as HTMLImageElement | undefined
@@ -434,8 +435,7 @@ export function uiBarterMode(merchant: Critter) {
                 src: inventoryImage ? inventoryImage + '.png' : '',
                 attrs: { title: obj.name },
                 style: {
-                    maxWidth: '100%',
-                    maxHeight: '60px',
+                    ...itemImageLimits(inventoryImage, '60px'),
                     objectFit: 'contain',
                     display: 'inline-block',
                     verticalAlign: 'middle',

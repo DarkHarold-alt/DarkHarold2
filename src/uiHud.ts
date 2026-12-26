@@ -33,6 +33,7 @@ import { $id, $img, $q, clearEl, show, hide, showv, hidev } from './uiDom.js'
 import { font1 } from './uiFont.js'
 import { outlinedCursorText } from './floatText.js'
 import { assetUrl } from './modAssets.js'
+import { artSize } from './ui/artImage.js'
 
 // --- Digit readouts (shared by HP / AC / called-shot chance) ---------------
 
@@ -485,10 +486,13 @@ function showHandItemImage($img: HTMLImageElement, invArt: string): void {
         if (!$img.complete) {
             return
         }
+        const { w, h } = artSize(invArt, $img)
         Object.assign($img.style, {
             position: 'absolute',
-            left: Math.trunc((188 - $img.naturalWidth) / 2) + 'px',
-            top: Math.trunc((67 - $img.naturalHeight) / 2) + 'px',
+            width: w + 'px',
+            height: h + 'px',
+            left: Math.trunc((188 - w) / 2) + 'px',
+            top: Math.trunc((67 - h) / 2) + 'px',
             display: '',
         })
     }

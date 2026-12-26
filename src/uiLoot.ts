@@ -43,6 +43,7 @@ import {
     itemCountLabel,
 } from './uiInventory.js'
 import { appendItemSlot, $id, clearEl, showv, hidev, off, makeEl } from './uiDom.js'
+import { itemImageLimits } from './ui/artImage.js'
 
 // --- Loot screen -----------------------------------------------------------
 
@@ -233,8 +234,7 @@ export function uiLoot(object: Obj) {
                 src: inventoryImage + '.png',
                 attrs: { title: objects[i].name },
                 style: {
-                    maxWidth: '100%',
-                    maxHeight: '60px',
+                    ...itemImageLimits(inventoryImage, '60px'),
                     objectFit: 'contain',
                     display: 'inline-block',
                     verticalAlign: 'middle',

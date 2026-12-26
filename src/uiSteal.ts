@@ -48,6 +48,7 @@ import * as Scripting from './scripting.js'
 import { drawLootBagViews, initLoot } from './uiLoot.js'
 import { dbg } from './logger.js'
 import { getMessage } from './util.js'
+import { itemImageLimits } from './ui/artImage.js'
 
 // the open steal window's current lists (the open bag on a side, else its critter), for the agent's
 // `steal` (agentApi.ts), which names an item and hands its PID to the 'stMove' replay control
@@ -110,8 +111,7 @@ export function uiSteal(thief: Critter, target: Critter): void {
                 src: inventoryImage + '.png',
                 attrs: { title: objects[i].name },
                 style: {
-                    maxWidth: '100%',
-                    maxHeight: '60px',
+                    ...itemImageLimits(inventoryImage, '60px'),
                     objectFit: 'contain',
                     display: 'inline-block',
                     verticalAlign: 'middle',

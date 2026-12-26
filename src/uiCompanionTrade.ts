@@ -63,6 +63,7 @@ import * as Scripting from './scripting.js'
 import { getMessage } from './util.js'
 import { aiAttemptWeaponReload } from './combat/Combat.js'
 import { assetUrl } from './modAssets.js'
+import { itemImageLimits } from './ui/artImage.js'
 
 // CE ref: game_dialog.cc:3178-3186 _barter_end_to_talk_to — barter/trade
 // always exits straight back to the normal Talk/dialogue window, even when
@@ -201,8 +202,7 @@ export function uiCompanionTrade(companion: Critter): void {
                 src: inventoryImage ? inventoryImage + '.png' : '',
                 attrs: { title: obj.name },
                 style: {
-                    maxWidth: '100%',
-                    maxHeight: '60px',
+                    ...itemImageLimits(inventoryImage, '60px'),
                     objectFit: 'contain',
                     display: 'inline-block',
                     verticalAlign: 'middle',

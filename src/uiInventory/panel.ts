@@ -59,6 +59,7 @@ import { unarmedHandMode } from '../unarmed.js'
 import { getMessage, getProtoMsg } from '../util.js'
 import { objExamine } from '../examine.js'
 import { itemCountLabel, itemMenuActions, unloadInventoryWeapon } from './itemMenu.js'
+import { drawSheetFrame, itemImageLimits } from '../ui/artImage.js'
 
 // --- Public open / close lifecycle -----------------------------------------
 
@@ -449,7 +450,7 @@ export function showInventory(useOn = false) {
             const img = makeEl('img', {
                 src: bag.invArt ? bag.invArt + '.png' : '',
                 attrs: { title: bag.name ?? '' },
-                style: { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', cursor: 'pointer' },
+                style: { ...itemImageLimits(bag.invArt, '100%'), objectFit: 'contain', cursor: 'pointer' },
             })
             $char.appendChild(img)
             $char.onclick = () => {
@@ -483,17 +484,8 @@ export function showInventory(useOn = false) {
             canvas.height = frameInfo.h
             const ctx = canvas.getContext('2d')!
             ctx.clearRect(0, 0, canvas.width, canvas.height)
-            ctx.drawImage(
-                img,
-                frameInfo.sx,
-                frameInfo.sy ?? 0,
-                frameInfo.w,
-                frameInfo.h,
-                0,
-                0,
-                frameInfo.w,
-                frameInfo.h,
-            )
+            const { sx, sy = 0, w, h } = frameInfo
+            drawSheetFrame(ctx, img, info, { sx, sy, w, h }, { x: 0, y: 0, w, h })
         }
 
         lazyLoadImage(art, (img: HTMLImageElement) => {
@@ -538,8 +530,7 @@ export function showInventory(useOn = false) {
                 src: invObj.invArt ? invObj.invArt + '.png' : '',
                 attrs: { title: invObj.name },
                 style: {
-                    maxWidth: '100%',
-                    maxHeight: '60px',
+                    ...itemImageLimits(invObj.invArt, '60px'),
                     objectFit: 'contain',
                     display: 'inline-block',
                     verticalAlign: 'middle',

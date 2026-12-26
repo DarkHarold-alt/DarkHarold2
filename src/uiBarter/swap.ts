@@ -26,6 +26,7 @@ import { ammoGetQuantity, ammoMergeInto, ammoSplitOff } from '../weaponAmmo.js'
 import { assetUrl } from '../modAssets.js'
 import { FoText, font3 } from '../uiFont.js'
 import { getMessage } from '../util.js'
+import { artSize } from '../ui/artImage.js'
 
 // CE ref: inventory.cc:5534-5568 _draw_amount — BIGNUM.frm (FRM 170,
 // art/intrface/bignum.png, 336×24) is a 24-glyph sprite strip at 14px/glyph.
@@ -44,9 +45,11 @@ const ICON_H = 61
 
 // CE art.cc artRender: the item centred in the slot at its own size, shrunk (keeping its
 // shape) only when it does not fit
-function drawItemIcon(ctx: CanvasRenderingContext2D, img: HTMLImageElement): void {
-    const sw = img.naturalWidth
-    const sh = img.naturalHeight
+function drawItemIcon(ctx: CanvasRenderingContext2D, img: HTMLImageElement, invArt: string): void {
+    const { w: sw, h: sh } = artSize(invArt, img)
+    if (img.naturalWidth > sw) {
+        ctx.imageSmoothingQuality = 'high'
+    }
     const scale = Math.min(1, ICON_W / sw, ICON_H / sh)
     const dw = Math.round(sw * scale)
     const dh = Math.round(sh * scale)
@@ -171,7 +174,7 @@ function promptAmount(item: Obj): Promise<number> {
                 drawBignumDigits(ctx, bignumImg, count)
             }
             if (iconReady && item.invArt) {
-                drawItemIcon(ctx, iconImg) // CE ref: inventory.cc:5800 artRender
+                drawItemIcon(ctx, iconImg, item.invArt) // CE ref: inventory.cc:5800 artRender
             }
         }
 
@@ -379,7 +382,7 @@ function promptTimer(item: Obj): Promise<number> {
                 ctx.drawImage(timer, 113, 34)
             }
             if (icon.complete && icon.naturalWidth) {
-                drawItemIcon(ctx, icon)
+                drawItemIcon(ctx, icon, item.invArt)
             }
             if (bignum.complete && bignum.naturalWidth) {
                 const digit = (d: number, x: number) =>

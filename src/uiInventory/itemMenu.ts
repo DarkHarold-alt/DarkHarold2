@@ -29,6 +29,7 @@ import {
     weaponCanBeUnloaded,
     weaponGetAmmoTypePid,
 } from '../weaponAmmo.js'
+import { itemImageLimits } from '../ui/artImage.js'
 
 export type ItemMenuAction = 'look' | 'use' | 'drop' | 'unload' | 'cancel'
 
@@ -192,7 +193,7 @@ export function drawBagView(
         makeEl('img', {
             src: bag.invArt ? bag.invArt + '.png' : '',
             attrs: { title: bag.name ?? '' },
-            style: { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' },
+            style: { ...itemImageLimits(bag.invArt, '100%'), objectFit: 'contain' },
         }),
     )
     $view.onclick = () => {

@@ -56,6 +56,7 @@ import { getVisibleDialoguePanel, uiSetSupplementaryMessage, uiSwapDialoguePanel
 import { $id } from './uiDom.js'
 import * as Scripting from './scripting.js'
 import { assetUrl } from './modAssets.js'
+import { drawSheetFrame } from './ui/artImage.js'
 
 // ── Layout constants (verified against game_dialog.cc) ───────────────────────
 
@@ -387,19 +388,9 @@ function makeStandingPreview(critter: Critter): HTMLCanvasElement {
     }
     const { sx, sy } = frameCell(info, direction, 0)
     const draw = (img: HTMLImageElement) => {
-        canvas
-            .getContext('2d')
-            ?.drawImage(
-                img,
-                sx,
-                sy,
-                frame.w,
-                frame.h,
-                39 - 8 - Math.trunc(frame.w / 2),
-                132 - 84 - Math.trunc(frame.h / 2),
-                frame.w,
-                frame.h,
-            )
+        const { w, h } = frame
+        const to = { x: 39 - 8 - Math.trunc(w / 2), y: 132 - 84 - Math.trunc(h / 2), w, h }
+        drawSheetFrame(canvas.getContext('2d')!, img, info, { sx, sy, w, h }, to)
     }
     const cached = assets.images?.[art] as HTMLImageElement | undefined
     if (cached?.complete) {
