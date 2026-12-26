@@ -44,6 +44,11 @@ Interplay gave the 1997 Fallout demo away for free: one town (Scrapheap) with co
 It is kept at the Internet Archive: **[Fallout Demo — archive.org](https://archive.org/details/FalloutDemo)**
 (`falldemo.zip`, about 20 MB, unofficial mirror). Unzip it and drop the `falldemo` folder on the import page.
 
+### Settings
+
+Press **F2** in the game or in the main menu: play it as DarkHarold2 or as the original does it, and turn off the
+action recording that makes save files grow.
+
 ## Run it yourself — with Node
 
 You need [Node.js](https://nodejs.org/) 22 or later and [Git](https://git-scm.com/).

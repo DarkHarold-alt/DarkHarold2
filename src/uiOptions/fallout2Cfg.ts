@@ -67,19 +67,20 @@ const DIFFICULTY: { [v: number]: 75 | 100 | 125 } = { 0: 75, 1: 100, 2: 125 }
 const TARGET_HIGHLIGHT: { [v: number]: 'off' | 'on' | 'targeting-only' } = { 0: 'off', 1: 'on', 2: 'targeting-only' }
 const SOUND_VOLUME_MAX = 32767 // CE settings.h volumes are 0..0x7FFF
 
+function int(v: string | undefined): number | null {
+    if (v === undefined) {
+        return null
+    }
+    const n = parseInt(v, 10)
+    return Number.isFinite(n) ? n : null
+}
+
 // CE settings.cc settingsFromConfig — the [preferences]/[sound] keys DH2 has a
 // counterpart for. Unknown or out-of-range values are ignored (CE keeps defaults).
 export function applyCfg(cfg: CfgSections): void {
     const prefs = cfg['preferences'] ?? {}
     const system = cfg['system'] ?? {}
     const sound = cfg['sound'] ?? {}
-    const int = (v: string | undefined): number | null => {
-        if (v === undefined) {
-            return null
-        }
-        const n = parseInt(v, 10)
-        return Number.isFinite(n) ? n : null
-    }
 
     const gd = int(prefs['game_difficulty'])
     if (gd !== null && DIFFICULTY[gd]) {
@@ -179,9 +180,6 @@ export function applyCfg(cfg: CfgSections): void {
         Config.ui.cycleSpeedFactor = csf
     }
 
-    // [dh2] — DarkHarold2-only options (not in CE; CE ignores unknown sections).
-    //   day_night_cycle=1  smooth hour-of-day light curve (default)
-    //   day_night_cycle=0  CE lighting: only map scripts' set_light_level
     // [keys] (DH2): key bindings, CE's fixed layout by default (src/keyBindings.ts)
     const badKeys = applyKeysSection(cfg['keys'])
     if (badKeys.length > 0) {
@@ -192,9 +190,48 @@ export function applyCfg(cfg: CfgSections): void {
         const rules = applyDh1Rules(cfg['dh1'])
         dbg('load', `[fallout.cfg] [dh1] rules: ${JSON.stringify(rules)}`)
     }
+    // [dh2] — DarkHarold2-only options (not in CE; CE ignores unknown sections), applyDh2 below.
     //   profile=ce  every switch below that has a CE setting takes it; a key set here still wins
     //               (ceProfile.ts CE_PROFILE; default: none)
-    const dh2 = applyProfile(cfg['dh2'] ?? {})
+    applyDh2(applyProfile(cfg['dh2'] ?? {}))
+
+    // CE settings.cc settingsFromConfig: [sound] sounds / music / speech (on unless 0)
+    const onOff = (key: string, set: (on: boolean) => void) => {
+        const v = int(sound[key])
+        if (v !== null) {
+            set(v !== 0)
+        }
+    }
+    onOff('sounds', (on) => {
+        Config.engine.soundsEnabled = on
+    })
+    onOff('music', (on) => {
+        Config.engine.musicEnabled = on
+    })
+    onOff('speech', (on) => {
+        Config.engine.speechEnabled = on
+    })
+
+    const eng = services.audioEngine
+    if (eng) {
+        const vol = (key: string, channel: 'master' | 'music' | 'sfx' | 'speech') => {
+            const v = int(sound[key])
+            if (v !== null && v >= 0 && v <= SOUND_VOLUME_MAX) {
+                eng.setVolume(channel, Math.round((v / SOUND_VOLUME_MAX) * 100))
+            }
+        }
+        vol('master_volume', 'master')
+        vol('music_volume', 'music')
+        vol('sndfx_volume', 'sfx')
+        vol('speech_volume', 'speech')
+    }
+}
+
+/** [dh2] keys → Config: the file's section at start-up (applyCfg), and single keys changed in the
+ *  settings menu (dh2Settings.ts). A key left out, or with an unknown value, changes nothing. */
+export function applyDh2(dh2: { [key: string]: string }): void {
+    //   day_night_cycle=1  smooth hour-of-day light curve (default)
+    //   day_night_cycle=0  CE lighting: only map scripts' set_light_level
     const dnc = int(dh2['day_night_cycle'])
     if (dnc !== null) {
         Config.engine.dayNightCycle = dnc !== 0
@@ -297,7 +334,7 @@ export function applyCfg(cfg: CfgSections): void {
     //   drag_windows=0          no window can be dragged (default 1)
     //   drag_<window>=0|1       per window: inventory, character, characterCreator, options,
     //                           skilldex, pipboy, automap, loot, dialogue, dialogueReview,
-    //                           elevator, calledShot, moveItems, saveLoad, perks, dialogBox, preferences
+    //                           elevator, calledShot, moveItems, saveLoad, perks, dialogBox, preferences, settings
     const dw = int(dh2['drag_windows'])
     if (dw !== null) {
         Config.ui.dragWindows = dw !== 0
@@ -467,37 +504,6 @@ export function applyCfg(cfg: CfgSections): void {
     )[df ?? '']
     if (formula !== undefined) {
         Config.combat.damageCalculationType = formula
-    }
-
-    // CE settings.cc settingsFromConfig: [sound] sounds / music / speech (on unless 0)
-    const onOff = (key: string, set: (on: boolean) => void) => {
-        const v = int(sound[key])
-        if (v !== null) {
-            set(v !== 0)
-        }
-    }
-    onOff('sounds', (on) => {
-        Config.engine.soundsEnabled = on
-    })
-    onOff('music', (on) => {
-        Config.engine.musicEnabled = on
-    })
-    onOff('speech', (on) => {
-        Config.engine.speechEnabled = on
-    })
-
-    const eng = services.audioEngine
-    if (eng) {
-        const vol = (key: string, channel: 'master' | 'music' | 'sfx' | 'speech') => {
-            const v = int(sound[key])
-            if (v !== null && v >= 0 && v <= SOUND_VOLUME_MAX) {
-                eng.setVolume(channel, Math.round((v / SOUND_VOLUME_MAX) * 100))
-            }
-        }
-        vol('master_volume', 'master')
-        vol('music_volume', 'music')
-        vol('sndfx_volume', 'sfx')
-        vol('speech_volume', 'speech')
     }
 }
 

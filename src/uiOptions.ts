@@ -38,6 +38,7 @@ import { getMessage } from './util.js'
 import { assetUrl } from './modAssets.js'
 
 export { SavedPreferences, PREFS_KEY, loadPreferences, savePreferences } from './uiOptions/preferences.js'
+export { loadDh2Settings } from './uiOptions/dh2Settings.js'
 export { loadFallout2Cfg, loadModsOrder, parseCfg, applyCfg, parseModList } from './uiOptions/fallout2Cfg.js'
 
 let optionsWindow: WindowFrame

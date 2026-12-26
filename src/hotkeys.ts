@@ -18,7 +18,7 @@ limitations under the License.
 // ends the turn, Return tries to end combat). Runs on the map only (no window open),
 // as CE's windows run their own input loops.
 
-import { translateGameKey } from './keyBindings.js'
+import { isSettingsKey, translateGameKey } from './keyBindings.js'
 import { world } from './state/world.js'
 import { uiState } from './state/uiState.js'
 import { services } from './state/services.js'
@@ -40,6 +40,7 @@ import { beginSkillTargeting, showSkilldex } from './uiSkilldex.js'
 import { toggleAutomap } from './uiAutomap.js'
 import { uiQuickLoad, uiQuickSave, uiSaveLoad } from './uiSaveLoad.js'
 import { getVolumeValue, savePreferences } from './uiOptions/preferences.js'
+import { openSettingsMenu } from './uiSettingsMenu.js'
 import { swapHands, cycleActiveItemAction } from './ui.js'
 import { assetUrl } from './modAssets.js'
 import { recordAction } from './actionLog.js'
@@ -242,6 +243,13 @@ export function gameHandleKey(e: KeyboardEvent, cycleMouseMode: MouseModeCycler)
     if (inCombat && !world.combat?.inPlayerTurn) {
         return false
     } // no input during AI turns
+
+    // DH2's settings menu: F2 (CE's volume down is on Shift+F2)
+    if (isSettingsKey(e)) {
+        click()
+        openSettingsMenu()
+        return true
+    }
 
     if (ctrl) {
         switch (lower) {

@@ -81,6 +81,13 @@ export function notifyNewGame(): void {
     newGame.notify()
 }
 
+const settingsChanged = listenerSet<[]>()
+/** The settings menu (F2) changed [dh2] switches: Config has the new values. */
+export const addSettingsChangedListener = settingsChanged.add
+export function notifySettingsChanged(): void {
+    settingsChanged.notify()
+}
+
 let frameListener: Listener | null = null
 
 /** Called at the start of every logical frame (heart.ts): the recorder notes its time. */

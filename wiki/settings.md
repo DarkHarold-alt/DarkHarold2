@@ -274,6 +274,28 @@ The Preferences window (`src/uiOptions.ts buildPrefsPanel`) is CE's at CE pixel 
 
 Debug and engine toggles (`Config.ui.show*`, `Config.engine.*`, `Config.scripting.debugLogShowType`) have no CE key; the user-facing ones are `[dh2]` keys and console commands (README → Configuration).
 
+#### Settings menu (F2, DH2 addition)
+
+`F2` on the map (also on your turn in combat) or in the main menu opens the DH2 settings menu (`src/uiSettingsMenu.ts`;
+CE has none): the `[dh2]` switches a player may want to change, in the groups Saves, Controls, Interface, Graphics,
+Gameplay and World map, each marked DH2 or CE. A click on a value goes to the next one. The same menu serves DH1 and the
+demo, without the World map group (Fallout 1's world map does not read those switches).
+
+- Entries: `src/uiOptions/dh2SettingsTable.ts` (key, texts, DH2 and CE value, choices). Every `CE_PROFILE` switch
+  whose DH2 default differs from CE is there, plus `light_shading`, `damage_formula` and `encounter_rate`.
+- Changes apply at once through `applyDh2` (`fallout2Cfg.ts`), except where the menu says otherwise (`menu_text`:
+  after a reload; `stand_offset`: from the next map), and are kept in `localStorage` (`dh2_settings`; DH1:
+  `dh2_settings-dh1`). Only changed switches are stored; at start-up they go on top of `fallout2.cfg`.
+- ALL DH2 / ALL ORIGINAL (CE) set every entry; ALL DH2 leaves `record_actions` as it is. RESET forgets the stored
+  changes: `fallout2.cfg` (or the defaults) again.
+- `record_actions` off ends the running recording at once: the next save has no recording and no history. Saves made
+  before keep theirs until they are saved over. On: a recording starts at the next load or NEW GAME.
+- A switch changed in the middle of a recording is not part of it: a replay runs with the settings of the moment.
+- `F2` is CE's volume down, now on `Shift+F2`. `[keys] dh2_settings=f9` moves the menu and gives `F2` back to the
+  volume. `drag_settings=0` fixes the window's place.
+
+Unit test: `test/dh2Settings.test.mjs`. <!-- audited: 2026-12-26 -->
+
 ### 4.4 URL Query Parameter
 
 `?mapname` in the URL loads that map directly (developer shortcut, no CE equivalent).
