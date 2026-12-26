@@ -173,6 +173,8 @@ der Robe der Kathedrale.
     drei Variablen, die `master.int` setzt), danach nur Spielcode. Kathedralen-Explosion, Vault 13, sieben
     Folien mit Sprecher, Rede des Overseers, Schlussfilm, Abspann. Drei Fehler gefunden und behoben:
     CA392 (Folie konnte hängen), CA393 (Schlussszene schwarz), CA394 (Schlussfilm lief zweimal).
+    Danach die Varianten: weibliche Figur (Film `walkw`) und schlechter Ruf (der Held erschießt den
+    Overseer) laufen. Tasten wirkten hinter Folien und Abspann weiter: CA396, behoben.
 
 **Stand:** Ende erreicht, Level 9, Ian lebt. Der Stand vor dem Verlassen der Kathedrale
 (`r2_95_escape_ground`) ist nicht erhalten.
