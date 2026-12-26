@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<title>DarkHarold2 — Maps</title>
+	<!-- DH2 test page: every map of maps.txt, each a link that starts the game on it
+	     (play.html#map=<map>[&elev=N][&tile=N], src/init.ts directMapStart). The list is read
+	     from the game data (src/mapsPage.ts); DEVELOPMENT.md → "Map test page". -->
+	<link rel="icon" href="favicon.ico">
+	<style>
+		body { font: 13px monospace; background: #111; color: #ccc; margin: 16px; }
+		h1 { font-size: 16px; color: #3cf800; }
+		a { color: #3cf800; text-decoration: none; }
+		a:hover { text-decoration: underline; }
+		#bar { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+		#filter { background: #1b1b1b; color: #ccc; border: 1px solid #444; padding: 3px 6px; font: inherit; width: 220px; }
+		button { background: #1b1b1b; color: #ccc; border: 1px solid #444; font: inherit; cursor: pointer; }
+		details { margin: 2px 0; }
+		summary { cursor: pointer; padding: 2px 0; color: #fcfcfc; }
+		table { border-collapse: collapse; margin: 4px 0 10px 20px; }
+		td { padding: 1px 12px 1px 0; vertical-align: top; }
+		td.num { color: #777; }
+		td.elevs a { margin-right: 6px; }
+		.missing, tr.missing td { color: #e66; }
+		#status { color: #999; margin-bottom: 8px; }
+	</style>
+</head>
+<body>
+	<h1>DarkHarold2 — open any map</h1>
+	<div id="status">reading maps.txt…</div>
+	<div id="bar">
+		<input id="filter" type="search" placeholder="filter: name, town…" autofocus>
+		<label><input id="optNovid" type="checkbox" checked> no movies</label>
+		<label><input id="optDev" type="checkbox"> dev console</label>
+		<button id="openAll" type="button" title="reads every map file for its elevations (about 120 MB)">open all</button>
+	</div>
+	<div id="maps"></div>
+	<p style="color:#777">A map link starts a new character on that map, without the main menu: the map
+		header's start, or the elevation's (open a group for its elevation links). Same as
+		<code>play.html#map=&lt;name&gt;[&amp;elev=N][&amp;tile=N | &amp;pos=x,y]</code>.</p>
+	<script type="module" src="js/mapsPage.js"></script>
+</body>
+</html>

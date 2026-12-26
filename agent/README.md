@@ -39,7 +39,7 @@ frames it missed, up to the clock.
 | `pickup(uid)` | pick up an item from the ground |
 | `examine(uid)` | the action menu's Look: the description goes to the log (scripts may roll Perception or advance a quest there) |
 | `lootAll()`, `lootDone()` | in the loot screen: take everything / close it |
-| `steal(slot)`, `plant(slot)`, `lootTake(slot)` | drag the `slot`-th item (`observe().loot` order) to the other side, as the mouse does: in the steal window (no Take All, as CE) a steal or plant attempt with its Steal roll; in a loot window one item |
+| `steal(slot)`, `plant(slot)`, `lootTake(slot)` (a number) | drag the `slot`-th item (`observe().loot` order) to the other side, as the mouse does: in the steal window (no Take All, as CE) a steal or plant attempt with its Steal roll; in a loot window one item |
 | `pickPerk(name)` | pick a perk in the perk dialog, which covers the character screen when it opens with a free perk (`observe().perkDialog` lists the names); skill points can be spent only after the pick |
 | `loadout(uid?)`, `prices(re?)` | equipment at a glance: armour with AC and DT / DR per damage type, both hands (an empty hand as its unarmed move), every weapon ranked, ammo per type with the guns that take it, healing items, money, weight and `warnings` (no armour, fewer than 3 healing items, fewer than 3 bursts, no free hand, heavy); `'party'` = everyone. `prices()` lists what merchants charged per piece, recorded each time `activeBarter` is read — check it before a trip |
 | `elevator(level, mapID?)` | ride the elevator on this elevation: walks onto its spatial (through its door), presses the button of that elevation (or another map's floor); `error` lists the `floors` when there is none |
@@ -63,7 +63,7 @@ frames it missed, up to the clock.
 | `choose(i)` | pick dialogue option `i` |
 | `popup(label)` | answer the open popup box (`observe().popup`: text + buttons — `'YES'`, `'DONE'` …; the amount box by button id). While one is open, `walk`/`use`/`load` refuse, as the game blocks the map |
 | `useSkill(name, uid?)` | Skilldex skill on an object (`'Lockpick'`, `'First Aid'` …); no uid: on the player (`'Sneak'`) |
-| `steal(name[, plant])` | In the steal window (after `useSkill('Steal', uid)`): take the target's item by name, or with `plant` give yours; one roll per item as a drag (CE has no Take All there). A stack asks for the amount (`popup`) |
+| `steal(name[, plant])`, `plant(name)` (a string) | In the steal window (after `useSkill('Steal', uid)`): take the target's item by name, or with `plant` give yours; one roll per item as a drag (CE has no Take All there). A stack asks for the amount (`popup`) |
 | `key(k, {ctrl, shift})` | a key press from the focused element (reaches the open screen's keys and the hotkeys): `'a'` starts combat, `'Enter'` ends it, `' '` ends the turn … |
 | `endTurn()` | end the player's turn and wait for it to come back (or combat to end); refused while a screen is open (the called-shot window, a box), as for a player |
 | `lastSettle()` | timing of the last action's wait: ms, polls, why it ended (`still`, `screen`, `endgame`, `stalled`, `timeout`), `caughtUp` (frames the agent stepped because the window's frame loop ran slow) |
