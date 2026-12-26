@@ -78,6 +78,7 @@ import { charTry } from './charcheck.js'
 import { procTry } from './proccheck.js'
 import { apTry } from './apcheck.js'
 import { restTry } from './restcheck.js'
+import * as statecheck from './statecheck.js'
 import { SKILL_NAMES } from './skills.js'
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -705,6 +706,25 @@ export function installAutocheck(): void {
         charTry, // tools/charcheck.mjs
         procTry, // tools/proccheck.mjs
         apTry, // tools/apcheck.mjs
+        // the transition checker (statecheck.ts), for tools/statecheck.mjs
+        stateProbe: statecheck.stateProbe,
+        stateLoad: statecheck.stateLoad,
+        stateRemember: statecheck.stateRemember,
+        stateErrorsBaseline: statecheck.stateErrorsBaseline,
+        stateSpawn: statecheck.stateSpawn,
+        stateClear: statecheck.stateClear,
+        stateCombat: statecheck.stateCombat,
+        stateKillDude: statecheck.stateKillDude,
+        stateCorpse: statecheck.stateCorpse,
+        stateTimer: statecheck.stateTimer,
+        stateLoadMap: statecheck.stateLoadMap,
+        stateWalk: statecheck.stateWalk,
+        stateClickPoint: statecheck.stateClickPoint,
+        stateCritters: statecheck.stateCritters,
+        stateDude: statecheck.stateDude,
+        stateQuiet: statecheck.stateQuiet,
+        stateUse: statecheck.stateUse,
+        stateTalk: statecheck.stateTalk,
         // the skill checker (skillcheck.ts), for tools/skillcheck.mjs
         skillLockState: skill.skillLockState,
         skillLockPrepare: skill.skillLockPrepare,

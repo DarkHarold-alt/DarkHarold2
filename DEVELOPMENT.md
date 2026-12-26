@@ -414,6 +414,7 @@ Checks (node.js 22 or later; GitHub Actions runs the first five on every push an
 | `npm run animcheck` | Every FRM against the original in the Fallout 2 install (fps, action frame, offsets, frame sizes and shifts), and the dude's pickup / use / use-on / skill sequences, whole or cut short, against what CE's `actions.cc` registers and `_anim_set_end` keeps, with the sprite offset (obj->x/y) at every step, walks and runs with turns frame by frame against `_object_move`, and weapon changes (put away, take out, the stand after them) (`wiki/autocrawler.md` §58). Needs the game data and the install |
 | `npm run combatanimcheck` | One critter attacking another (unarmed, thrust, swing, guns with and without a visible projectile) with the outcome forced — hit with each result, knockback, miss, critical miss — at every violence level, from the front or behind, against CE's `actions.cc` sequence: the attack, point / unpoint, the dodge and its timing, the hit, knockdown and knockback animations, the normal and maximum-blood deaths (`_pick_death`, `_pick_fall`, `_action_blood`, the knockback slide, the fire dance, `_show_death`), the sounds, and both critters' sprite offsets (obj->x/y) through the attack (`wiki/autocrawler.md` §59). Needs the game data |
 | `npm run figcheck` | Every critter figure with every weapon type it has art for, as an NPC, in all six rotations: each single animation from the stand and back, the falls with their stand-up, a walk and a run with turns. The sprite offset (obj->x/y) is checked at every frame against CE's `_object_animate` / `_object_move` / `_dude_stand` (`wiki/autocrawler.md` §68). Needs the game data |
+| `npm run statecheck` | Leftover state and late callbacks around transitions: the end of a combat (all enemies dead, a map change mid-combat), death and a load, a load in combat / during an animation / with the dialogue or barter screen open, a map change with timers and a walk pending, drags in the inventory, loot and barter screens, closing windows during a walk. After each: no page errors, no combat state outside combat, no queue event or animation for an object that left the game, no UI mode or blocker without its window, the next click walks, the game loop runs (wiki/autocrawler.md §69). |
 | `npm run healcheck` | First Aid, Doctor, Repair (Traps / Science without a script) and the four medical kits on the player, an NPC or a robot — hurt, crippled, blind, dead or healthy, Healer ranks, the daily usage slots, a party member better at the skill, combat — against CE's `skill.cc skillUse` and `proto_instance.cc _protinst_use_item_on`: the rolls (chance, critical chance, who), HP healed, flags, time, XP, slots, messages, the kit (`wiki/autocrawler.md` §60). Needs the game data |
 | `npm run reloadcheck` | Reloading from the HUD (in combat with some AP or out of it), dropping an ammo stack on a weapon (the Move Items window answering) and unloading from the item menu — the weapon in the hand or the list, alone or stacked, among ammo stacks of its caliber and others — against CE's `item.cc` / `interface.cc` / `inventory.cc`: the weapon, the whole inventory list afterwards, the AP, the READY sound (`wiki/autocrawler.md` §61). Needs the game data |
 | `npm run trapcheck` | Setting a dynamite / plastic explosive timer from the interface bar or the inventory window — one or a stack, already ticking, Cancel, the Traps roll forced, Demolition Expert, a party member better at Traps — against CE's `_obj_use_explosive` / `_obj_use_item` / inventory use: the messages, the roll, where each explosive ends up, its queued explosion, an explosion at once (`wiki/autocrawler.md` §62). Needs the game data |
@@ -723,6 +724,20 @@ has `dev`: `play.html#dev`, or with other hash keys `play.html#script_backend=lu
 `play.html#novid` (or `#dev&novid`) starts without any movie: no logos or intro before the main
 menu, no elder after character creation, and the scripted movies count as seen at once — for
 testing (`src/init.ts noMoviesRequested`).
+
+### Map test page (`maps.html`)
+
+`maps.html` lists every map of `data/data/maps.txt`, grouped by town as the world map has them
+(`city.txt` entrances, the town names from `map.msg`) and the random-encounter maps by terrain, with a
+filter box. Each map is a link that starts the game on it without the main menu:
+`play.html#map=<map>[&elev=N][&tile=N | &pos=x,y]` (`src/init.ts directMapStart`; the older
+`play.html?<map>` still works). A new character on the map header's start, as the world map's entrance
+without its own tile; a random-encounter map loads empty (no encounter is set up). Opening a group reads
+its maps' files for their elevations: an `elev N` link lands where an exit grid of the town leads to that
+elevation, else on the header's start position there (elevator floors). The page's options add `novid`
+(on) and `dev` to the links. The list is read from the game data at run time (`src/mapsPage.ts`, through
+`assetUrl`, so an active mod's maps count). DH2 test tool, not in CE. Returning to the main menu drops
+`map=` from the URL.
 
 World map: `encounterLog()` prints one line per random-encounter roll (square, chance, roll, result;
 `encounterLog(false)` stops it), `encounterStats()` prints the counters as one line of JSON to copy

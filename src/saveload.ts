@@ -587,6 +587,8 @@ export function load(id: number): void {
             // Apply the save state. Called directly (same-location) or after
             // images finish loading (cross-location) via the isLoading gate.
             const applyState = () => {
+                // a window left open would keep its mode over the loaded game (known_bugs CA320)
+                uiPort.uiCloseWindowsForLoad()
                 // Loading a save never resumes a live combat from the current session
                 // (CE loadsave.cc tears combat down via gameReset before reading).
                 // (Restored 2026-10-06; lost in b282cca.)

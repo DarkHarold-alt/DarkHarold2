@@ -46,6 +46,8 @@ export interface UiPort {
     uiBarterMode: typeof uiBarterMode
     uiCalledShot: typeof uiCalledShot
     uiCloseCalledShot: typeof uiCloseCalledShot
+    /** Close the game's windows before a load (uiPortInstall.ts, known_bugs CA320). */
+    uiCloseWindowsForLoad: () => void
     uiCloseWorldMap: typeof uiCloseWorldMap
     uiEndButtonsGreenLights: typeof uiEndButtonsGreenLights
     uiEndButtonsRedLights: typeof uiEndButtonsRedLights
