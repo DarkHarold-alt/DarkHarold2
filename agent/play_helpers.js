@@ -74,12 +74,40 @@ w.stim = async () => {
     return false
 }
 
-// One player turn: a stimpak below stimAt of max HP, then attacks while AP last.
+// Empty hands after a weapon was in them (w.lastWeapon): a critical failure with DAM_DROP puts the
+// attacker's own weapon at its feet (fallout1-ce actions.cc show_damage_to_object → protinst.cc
+// obj_drop). Pick it up from the ground next to the player, or take it from the inventory, and wield it.
+w.rearm = async () => {
+    const o = await api().observe({ radius: 2 })
+    if (o.player.weapon !== 'unarmed' || !w.lastWeapon) {
+        if (o.player.weapon !== 'unarmed') {
+            w.lastWeapon = o.player.weapon
+        }
+        return null
+    }
+    let item = o.objects.find((x) => x.type === 'item' && x.name === w.lastWeapon && x.dist <= 1)
+    if (item) {
+        await api().pickup(item.uid)
+    }
+    const inv = await api().inventory()
+    item = inv.items.find((i) => i.name === w.lastWeapon)
+    if (!item) {
+        return null
+    }
+    await api().wield(item.uid)
+    return 'rearm ' + w.lastWeapon
+}
+
+// One player turn: a stimpak below stimAt of max HP, a dropped weapon picked up, then attacks while AP last.
 w.myTurn = async (stimAt = 1 / 3) => {
     const log = []
     const o = await api().observe({ radius: 0 })
     if (o.player.hp < o.player.maxHp * stimAt && (await w.stim())) {
         log.push('stim')
+    }
+    const re = await w.rearm()
+    if (re) {
+        log.push(re)
     }
     let moved = false
     for (let k = 0; k < 6; k++) {
