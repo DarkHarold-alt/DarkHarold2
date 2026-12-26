@@ -283,8 +283,8 @@ Open after Phase 3:
   menu), 14 years without an ending.
 - Also (2026-12-15): F1's loot window has the lists outside and the body views inside (inventry.cc
   INVENTORY_LOOT_*), Done on the art's own button, no Take All button (the A key).
-- Open: the Overseer's scene and the whole run to the ending need a save at the end of the game (not
-  played through); the music under a movie in a tab without a user gesture is the browser's autoplay rule.
+- Open: the second run reached the ending (2026-12-17, `agent/JOURNAL_DH1_RUN2.md` step 33) with the movies
+  and the credits skipped (`nomovies`), so that sequence is not yet seen in a real run; the music under a movie in a tab without a user gesture is the browser's autoplay rule.
 
 **6 — Checks** (done 2026-12-15)
 
@@ -378,7 +378,8 @@ scr_build_lookup_table` / `exec_script_proc`: a missing procedure runs `start` w
 - Open: `drainRemovalQueue: object not found on map` (34× on hotel / watrshd, maybe objects destroyed
   twice on map exit); a 10mm JHP stack in the radscorpion cave (caves, ~144,150) has no path to its hex;
   Aradesh offers no radscorpion completion topic with all seven visible scorpions dead (not checked against
-  CE); SFX `whc1xxx1` missing (mountn1). Not yet played: the Military Base, the Cathedral and the ending.
+  CE); SFX `whc1xxx1` missing (mountn1). The Military Base, the Cathedral and the
+  ending were played in the second run (`agent/JOURNAL_DH1_RUN2.md`).
 - Fixed later in the run: `override_map_start` moves the dude at once (`intextra.cc`); random encounter
   maps are not kept (`map.cc map_save_in_game` / `automap.cc YesWriteIndex`); `cur_map_index` is the
   entered map in `map_enter_p_proc` (`op_cur_map_index`); a map image that fails to load no longer blocks
@@ -400,6 +401,9 @@ scr_build_lookup_table` / `exec_script_proc`: a missing procedure runs `start` w
   (`CHOCDOOR`: use moves the player to elevation 0) lie past the black border, and `[dh2] walk_limit` (a DH2
   addition; CE has no walk limit) widened the border over exit grids only. Doors now widen it too
   (`render/camera.ts walkBorderBounds`).
+- Checked (2026-12-26, headless): all 72 maps boot without page errors; all 21 talking heads draw their three
+  moods and play one speech line each with moving lips; the 13 movies play to their end, subtitles where a
+  `.sve` exists (`raekills.mve` is not in the DATs); the end slides of a new game's GVARs with their narrator.
 - Open: at world map entry `map_save_in_game(true)` also runs `map_exit_p_proc` and unloads the map; DH2
   runs the exit procs only when the next map loads (`mapLoader.ts`), so they come later than in CE.
 
