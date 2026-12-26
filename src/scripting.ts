@@ -393,6 +393,27 @@ export function traitSpecialPart(c: Critter, stat: number): number {
     return n
 }
 
+/** Takes away the black of a script's gfade_out over `time` ms (CE paletteFadeTo(_cmap)): gfade_in, and
+ *  the end of the ending slides. */
+export function fadeInScreen(time: number): void {
+    const layer = scriptingState.fadeOverlay
+    if (!layer) {
+        return
+    }
+    layer.style.transition = `opacity ${time}ms linear`
+    layer.style.opacity = '0'
+    layer.addEventListener(
+        'transitionend',
+        () => {
+            layer.remove()
+            if (scriptingState.fadeOverlay === layer) {
+                scriptingState.fadeOverlay = null
+            }
+        },
+        { once: true },
+    )
+}
+
 export function setGameUiDisabled(disabled: boolean): void {
     uiState.gameUIDisabled = disabled
     const $bar = document.getElementById('bar')

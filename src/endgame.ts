@@ -131,6 +131,9 @@ export async function playSlideshow(): Promise<void> {
     }
 
     removeOverlay()
+    // CE endgame.cc endgameEndingSlideshowWindowFree / fallout1-ce endgame_exit: paletteFadeTo(_cmap) — the
+    // picture is back after the script's own gfade_out (v13cave.int's, before the Overseer's scene; CA393)
+    Scripting.fadeInScreen(500)
 
     if (isDh1()) {
         // fallout1-ce endgame.cc endgame_slideshow ends with GVAR_CALM_REBELS_2 = 0 (v13cave.int waits
@@ -147,6 +150,7 @@ export async function playSlideshow(): Promise<void> {
 
 // fallout1-ce endgame.cc endgame_movie: the "maybe" music, after 3 s WALKM / WALKW by the dude's
 // gender, the credits, and game_user_wants_to_quit = 2 — back to the main menu, no question.
+let f1Movie: Promise<void> | null = null
 async function playF1Movie(): Promise<void> {
     services.audioEngine.stopMusic()
     services.audioEngine.playMusic('maybe')
@@ -164,7 +168,9 @@ async function playF1Movie(): Promise<void> {
 // 1. Load akiss music  2. Wait 3s  3. creditsOpen("credits.txt")  4. Continue dialog
 export async function playMovie(): Promise<void> {
     if (isDh1()) {
-        return playF1Movie()
+        // One ending only: v13cave.int and over.int each start obj_dude.int's last scene. CE stays in
+        // the first endgame_movie and then quits, so the second call never comes (known_bugs CA394)
+        return (f1Movie ??= playF1Movie())
     }
     // CE: soundLoad/speechPlay("akiss.acm") before 3-second delay
     const music = services.audioEngine.playSound('music/akiss')

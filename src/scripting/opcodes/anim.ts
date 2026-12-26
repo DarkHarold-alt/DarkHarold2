@@ -22,6 +22,7 @@ import {
     SND_SCENERY_ACTION,
     artGetCodeForSfx,
     isGameObject,
+    fadeInScreen,
     log,
     playAnimId,
     requestScript,
@@ -513,21 +514,7 @@ export const animOpcodes = {
     },
     gfade_in(this: Script, time: number) {
         log('gfade_in', [time])
-        if (!scriptingState.fadeOverlay) {
-            return
-        }
-        scriptingState.fadeOverlay.style.transition = `opacity ${time}ms linear`
-        scriptingState.fadeOverlay.style.opacity = '0'
-        scriptingState.fadeOverlay.addEventListener(
-            'transitionend',
-            () => {
-                if (scriptingState.fadeOverlay) {
-                    scriptingState.fadeOverlay.remove()
-                    scriptingState.fadeOverlay = null
-                }
-            },
-            { once: true },
-        )
+        fadeInScreen(time)
     },
     // sound
     play_sfx(this: Script, sfx: string) {
