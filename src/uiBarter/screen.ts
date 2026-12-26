@@ -220,6 +220,20 @@ export function barterMerchantNow(): Critter | null {
     return barterMerchant
 }
 
+/** A load with the barter screen open (known_bugs CA320): the screen goes at once, with no slide and
+ *  no way back into the dialogue (the dialogue ends too). */
+export function uiCloseBarterForLoad(): void {
+    if (!activeBarter && uiState.uiMode !== UIMode.barter) {
+        return
+    }
+    activeBarter = null
+    barterMerchant = null
+    stopBarterPortraitAnimation()
+    const $barterBox = $id('barterBox')
+    $barterBox.style.visibility = 'hidden'
+    $barterBox.style.display = 'none'
+}
+
 export function uiBarterMode(merchant: Critter) {
     uiState.uiMode = UIMode.barter
     barterMerchant = merchant
@@ -232,6 +246,19 @@ export function uiBarterMode(merchant: Critter) {
     const $dialogueBox = $id('dialogueBox')
     uiAnimateBox($dialogueBox, null, 480, () => {
         $dialogueBox.style.visibility = 'hidden'
+        // The barter screen was left while the dialogue panel slid down (a load, Talk, the dialogue
+        // ended): no box over the map after the screen is gone (known_bugs CA321; CE opens the
+        // screen at once, with no step that comes later)
+        if (uiState.uiMode !== UIMode.barter || barterMerchant !== merchant) {
+            // Talk came first: the dialogue panel back, as uiEndBarterMode's slide-out does (its box
+            // never showed, so that slide has no end to wait for)
+            if (uiState.uiMode === UIMode.dialogue) {
+                $dialogueBox.style.visibility = 'visible'
+                uiAnimateBox($dialogueBox, 480, 290)
+                Scripting.reenterDialogue()
+            }
+            return
+        }
         dbg('script', '[Barter] popping up barter box')
 
         // Pop up the bartering screen (animate up)
