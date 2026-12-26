@@ -60,19 +60,22 @@ export const combatOpcodes = {
         // CombatStartData: bonus → accuracy, min/max damage; equal attacker / target
         // results override the hit's results (CE's quirk: the target's are used).
         // CE scriptsRequestCombat: the fight starts from the game loop once the script returns
-        requestScript('combat', () =>
-            Combat.start(initiator, {
-                attacker: initiator,
-                defender: target,
-                actionPointsBonus: 0,
-                accuracyBonus: bonus,
-                damageBonus: 0,
-                minDamage: minDmg,
-                maxDamage: maxDmg,
-                overrideAttackResults: attackerResults === targetResults,
-                attackerResults,
-                targetResults,
-            }),
+        requestScript(
+            'combat',
+            () =>
+                Combat.start(initiator, {
+                    attacker: initiator,
+                    defender: target,
+                    actionPointsBonus: 0,
+                    accuracyBonus: bonus,
+                    damageBonus: 0,
+                    minDamage: minDmg,
+                    maxDamage: maxDmg,
+                    overrideAttackResults: attackerResults === targetResults,
+                    attackerResults,
+                    targetResults,
+                }),
+            initiator,
         )
     },
     terminate_combat(this: Script) {
@@ -111,19 +114,22 @@ export const combatOpcodes = {
             if (!a.isPlayer) {
                 a.hostile = true
             }
-            requestScript('combat', () =>
-                Combat.start(a.isPlayer ? undefined : a, {
-                    attacker: a,
-                    defender: d,
-                    actionPointsBonus: 0,
-                    accuracyBonus: 0,
-                    damageBonus: 0,
-                    minDamage: 0,
-                    maxDamage: 0x7fffffff,
-                    overrideAttackResults: false,
-                    attackerResults: 0,
-                    targetResults: 0,
-                }),
+            requestScript(
+                'combat',
+                () =>
+                    Combat.start(a.isPlayer ? undefined : a, {
+                        attacker: a,
+                        defender: d,
+                        actionPointsBonus: 0,
+                        accuracyBonus: 0,
+                        damageBonus: 0,
+                        minDamage: 0,
+                        maxDamage: 0x7fffffff,
+                        overrideAttackResults: false,
+                        attackerResults: 0,
+                        targetResults: 0,
+                    }),
+                a,
             )
         }
     },

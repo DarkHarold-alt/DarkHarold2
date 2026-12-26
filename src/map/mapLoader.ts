@@ -238,6 +238,10 @@ GameMap.prototype.loadMap = function (
     // procs destroyed must be gone before the snapshot below.
     if (this.objects !== null) {
         this.drainRemovalQueue()
+        // CE mapLoad → _obj_remove_all → _scr_remove_all → scriptRemove: the old map's scripts go,
+        // and with them a fight one of its critters asked for (CA360)
+        const kept = new Set<Obj>(world.gParty.getPartyMembersAndPlayer())
+        Scripting.clearCombatRequestsOfRemovedScripts((o) => kept.has(o))
     }
 
     // CE map.cc _map_save_in_game: a random encounter map (maps.txt saved=No) is not kept
