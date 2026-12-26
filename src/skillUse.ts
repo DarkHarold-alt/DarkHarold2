@@ -19,6 +19,7 @@ import * as GameTime from './gametime.js'
 import * as Scripting from './scripting.js'
 import { SKILL_NAMES } from './skills.js'
 import { fo1Rules } from './rules/ruleSet.js'
+import { engineFixes } from './engineFixes.js'
 
 function emitSkillRoll(skillName: string, user: Critter, chance: number, roll: RollResult, d100: number): void {
     const actorName: string = user.name ?? (user.isPlayer ? 'you' : 'critter')
@@ -431,9 +432,11 @@ export function skillUse(
                 return { rc: -1, hpHealed: 0 }
             }
             if (dead) {
-                uiLog(skillMsg(1101))
+                // CE shows 1101 ("You got it?"); [dh2] engine_fixes=sfall (sfall BugFixes.cpp, the skill_use_
+                // patch at 0x4AB1BE, wiki/rp_fixes.md 2.1) shows skill.msg 601, the dead-robot message
+                uiLog(skillMsg(engineFixes() ? 601 : 1101))
                 break
-            } // You got it?
+            }
             if (currentHp < maximumHp || isCrippled(target)) {
                 healDamageFlags()
                 healHpRoll()

@@ -5,6 +5,7 @@
 import type { Script } from '../../scripting.js'
 import { Combat, isCombatActive } from '../../combat.js'
 import { Config } from '../../config.js'
+import { engineFixes } from '../../engineFixes.js'
 import { Critter, Obj } from '../../object.js'
 import * as SfallArrays from '../../sfallArrays.js'
 import { DUDE_PID } from './objects.js'
@@ -71,7 +72,9 @@ export const combatOpcodes = {
                     damageBonus: 0,
                     minDamage: minDmg,
                     maxDamage: maxDmg,
-                    overrideAttackResults: attackerResults === targetResults,
+                    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp, op_attack's `test ebp, ebp`): the
+                    // target's results apply whenever they are set, not only when equal to the attacker's
+                    overrideAttackResults: engineFixes() ? targetResults !== 0 : attackerResults === targetResults,
                     attackerResults,
                     targetResults,
                 }),

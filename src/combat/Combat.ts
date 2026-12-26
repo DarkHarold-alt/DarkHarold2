@@ -26,6 +26,7 @@ import { ActionPoints } from './actionPoints.js'
 import { AI } from './AI.js'
 import { combatIsShotBlocked } from './lineOfFire.js'
 import { sfallIniGetString } from '../sfallIni.js'
+import { engineFixes } from '../engineFixes.js'
 
 // CE combat.cc burstModInit: ddraw.ini [Misc] ComputeSprayMod (off by default) and its
 // ComputeSpray_CenterMult / CenterDiv (1 / 3) and TargetMult / TargetDiv (1 / 2); a
@@ -60,6 +61,7 @@ import { criticalHitTables, PLAYER_CRITICAL_HIT_TABLE } from '../criticalEffects
 import {
     combatStandup,
     critterIsProne,
+    dudeStandup,
     knockoutEventProcess,
     removeKnockoutEvents,
     DAM_CRIP_RANDOM,
@@ -497,6 +499,12 @@ export function aiFindAmmo(critter: Critter, weaponObj: Obj): { ok: boolean; amm
         }
         const animCode = weaponObj.pro?.extra?.animCode ?? 0
         const right = critter.rightHand as Obj | null
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp aiHaveAmmo jump patch, wiki/rp_fixes.md 2.1): an
+        // ammo box that doesn't fit is just passed over — the right-hand (powered melee / unarmed)
+        // weapon stays in hand.
+        if (engineFixes()) {
+            continue
+        }
         if (right && (animCode === 0 || Combat.weaponRange(critter, right) < 3)) {
             invenUnwield(critter, 'rightHand')
         }
@@ -547,8 +555,10 @@ function clearNeutralOutlines(): void {
 // A combat encounter
 // CE item.cc itemGetType: the item's proto type, except the Shiv (PROTO_ID_SHIV 383), which
 // counts as ITEM_TYPE_MISC — the AI's weapon searches pass it over.
+// [dh2] engine_fixes=sfall (sfall BugFixes.cpp shiv patch, wiki/rp_fixes.md 2.1): the Shiv keeps its
+// weapon type, so the AI can pick it.
 export function ceItemType(item: Obj): string | undefined {
-    return item.pid === 383 ? 'misc' : item.subtype
+    return item.pid === 383 && !engineFixes() ? 'misc' : item.subtype
 }
 
 // the class + interface merge is intended: the interface carries the methods installed below
@@ -673,8 +683,24 @@ export class Combat {
                 continue
             }
             const attackType = weaponAttackType(item)
-            // CE _ai_search_inven_weap: an empty ranged weapon only with ammo for it (aiHaveAmmo)
-            if (attackType === 'ranged' && ammoGetQuantity(item) === 0 && !aiFindAmmo(attacker, item).ok) {
+            if (engineFixes()) {
+                // [dh2] engine_fixes=sfall (sfall BugFixes.cpp ai_search_inven_weap_hook0 / hook1,
+                // wiki/rp_fixes.md 2.1): every weapon that takes ammo and isn't thrown (powered melee
+                // and unarmed too) is passed over when empty without ammo for it, and so is an empty
+                // Solar Scorcher out of daylight (ambient light 95 % or less).
+                if (
+                    item.pid === 390 &&
+                    ammoGetQuantity(item) === 0 &&
+                    GameTime.getAmbientLight() <= Math.trunc(65536 * 0.95)
+                ) {
+                    continue
+                }
+                const takesAmmo = attackType !== 'throw' && (item.pro?.extra?.ammoPID ?? -1) >= 0
+                if (takesAmmo && ammoGetQuantity(item) === 0 && !aiFindAmmo(attacker, item).ok) {
+                    continue
+                }
+            } else if (attackType === 'ranged' && ammoGetQuantity(item) === 0 && !aiFindAmmo(attacker, item).ok) {
+                // CE _ai_search_inven_weap: an empty ranged weapon only with ammo for it (aiHaveAmmo)
                 continue
             }
             best = Combat.aiBestWeapon(attacker, packet, best, item, defender)
@@ -732,7 +758,11 @@ export class Combat {
         if (!world.gParty?.isPartyMember(critter)) {
             return null
         }
-        const DAMAGE_TYPES = ['Normal', 'Laser', 'Fire', 'Plasma', 'Electrical', 'EMP', 'Explosive']
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp ai_search_inven_armor_hook, wiki/rp_fixes.md 2.1):
+        // the score leaves out EMP's DR and DT.
+        const DAMAGE_TYPES = engineFixes()
+            ? ['Normal', 'Laser', 'Fire', 'Plasma', 'Electrical', 'Explosive']
+            : ['Normal', 'Laser', 'Fire', 'Plasma', 'Electrical', 'EMP', 'Explosive']
         const score = (a: Obj): number => {
             const ex = a.pro?.extra ?? {}
             let v = ex.AC ?? 0
@@ -1281,6 +1311,26 @@ export class Combat {
             }
             aiAttemptWeaponReload(c)
         }
+        if (engineFixes()) {
+            this.npcStandUp()
+        }
+    }
+
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp combat_over_hack, wiki/rp_fixes.md 2.1): when combat
+    // ends, a living NPC loses a pending DAM_LOSE_TURN and, lying knocked down (not knocked out),
+    // stands up — CE leaves it on the ground (dudeWakeUp covers the player).
+    private npcStandUp(): void {
+        for (const c of this.combatants) {
+            if (c.isPlayer) {
+                continue
+            }
+            const r = c.injuryFlags ?? 0
+            c.injuryFlags = (r & ~DAM_LOSE_TURN) >>> 0
+            if (c.dead || (r & (DAM_DEAD | DAM_KNOCKED_OUT)) !== 0 || (r & DAM_KNOCKED_DOWN) === 0) {
+                continue
+            }
+            dudeStandup(c)
+        }
     }
 
     // CE combat.cc _combat_over: a player still on the ground comes to and stands up.
@@ -1436,7 +1486,10 @@ export class Combat {
 
         // CE combat.cc _combat: _combat_set_move_all at the start of every round — each
         // combatant gets its full AP, which counts as AC until it acts (unusedApAC).
-        if (this.whoseTurn === 0) {
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp combat_hack, wiki/rp_fixes.md 2.1): no AP for
+        // everyone at the round's start — each combatant gets its full AP when its own turn begins
+        // (turnAP), so a critter's unused-AP AC until then is what it left over last turn.
+        if (this.whoseTurn === 0 && !engineFixes()) {
             this.setMoveAll()
         }
 
@@ -1448,7 +1501,7 @@ export class Combat {
             // player turn — reset AP
             this.playerHadTurn = true
             this.inPlayerTurn = true
-            this.player.AP!.resetAP()
+            this.turnAP(this.player)
             if (this.turnSkipped(this.player)) {
                 return this.nextTurn()
             }
@@ -1501,7 +1554,7 @@ export class Combat {
                 return this.nextTurn()
             }
 
-            critter.AP!.resetAP()
+            this.turnAP(critter)
             // CE combat.cc _combat_turn: knocked out, dead or losing the turn → no turn
             // (DAM_LOSE_TURN is used up); a prone critter first stands up (3 AP).
             if (this.turnSkipped(critter)) {
@@ -1520,11 +1573,35 @@ export class Combat {
         return !c.dead && (c.isPlayer || c.hostile)
     }
 
-    // CE combat.cc _combat_set_move_all — full AP for every combatant at a round's start.
+    // The full AP at the start of a combatant's turn. [dh2] engine_fixes=sfall (sfall BugFixes.cpp
+    // combat_hack, wiki/rp_fixes.md 2.1): attack_complex's free AP (_gcsd) go to the combatant whose
+    // turn it is while the start data lasts (CE _combat_set_move_all: to every combatant).
+    // Without the switch the turn's AP are the round's (CE gives them all in _combat_set_move_all,
+    // attack_complex's bonus included; setMoveAll keeps that bonus for the round, known_bugs EF4).
+    private turnAP(c: Critter): void {
+        c.AP!.resetAP()
+        if (engineFixes()) {
+            if (this.gcsd) {
+                c.AP!.combat += this.gcsd.actionPointsBonus
+            }
+        } else {
+            c.AP!.combat += this.roundApBonus
+        }
+    }
+
+    // attack_complex's free AP that this round's _combat_set_move_all gave every combatant.
+    private roundApBonus = 0
+
+    // CE combat.cc _combat_set_move_all — full AP for every combatant at a round's start, plus
+    // attack_complex's actionPointsBonus while its start data (_gcsd) is set (known_bugs EF4).
     private setMoveAll(): void {
+        this.roundApBonus = this.gcsd?.actionPointsBonus ?? 0
         for (const c of this.combatants) {
             if (this.isActiveCombatant(c)) {
                 c.AP?.resetAP()
+                if (c.AP) {
+                    c.AP.combat += this.roundApBonus
+                }
             }
         }
     }

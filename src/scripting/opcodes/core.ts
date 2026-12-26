@@ -5,7 +5,8 @@
 import type { Script } from '../../scripting.js'
 import { Config } from '../../config.js'
 import { scriptLocalVarsCount } from '../../data.js'
-import { FLOAT_MSG_COLOR, addFloatMessage, removeFloatMessagesOf } from '../../floatText.js'
+import { FLOAT_MSG_COLOR, FLOAT_MSG_COLOR_SFALL, addFloatMessage, removeFloatMessagesOf } from '../../floatText.js'
+import { engineFixes } from '../../engineFixes.js'
 import * as GameTime from '../../gametime.js'
 import { Obj } from '../../object.js'
 import { dbg } from '../../logger.js'
@@ -205,7 +206,10 @@ export const coreOpcodes = {
             msg: msg,
             obj: obj, // CE opFloatMessage: over the object passed in (was this.self_obj)
             startTime: window.performance.now(),
-            color: FLOAT_MSG_COLOR[type] ?? FLOAT_MSG_COLOR[0],
+            color:
+                (engineFixes() ? FLOAT_MSG_COLOR_SFALL[type] : undefined) ??
+                FLOAT_MSG_COLOR[type] ??
+                FLOAT_MSG_COLOR[0],
             font: type === -2 ? 103 : 101,
         })
     },

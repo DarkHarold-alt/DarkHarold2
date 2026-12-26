@@ -6,6 +6,7 @@ import type { Script } from '../../scripting.js'
 import { Critter, Obj } from '../../object.js'
 import { fidgetForReaction, startTalkingHead, talkToCritterReacts } from '../../talkingHead.js'
 import { UIMode } from '../../uiMode.js'
+import { engineFixes, sfallDialogueReaction } from '../../engineFixes.js'
 import { dbg, dbgWarn } from '../../logger.js'
 import { getProtoMsg } from '../../util.js'
 import { world } from '../../state/world.js'
@@ -108,7 +109,13 @@ export const dialogueOpcodes = {
         }
     },
     // CE ref: interpreter_extra.cc:4937 op_dialogue_reaction (0x80E0)
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp op_dialogue_reaction_hook, wiki/rp_fixes.md 2.1):
+    // the script's fidget value is mapped to _talk_to_critter_reacts' -1 / 0 / 1 (good below the
+    // neutral fidget 4, neutral at 4, bad above); CE passes it through unchanged.
     dialogue_reaction(this: Script, value: number) {
+        if (engineFixes()) {
+            value = sfallDialogueReaction(value)
+        }
         talkToCritterReacts(value)
     },
     // CE ref: interpreter_extra.cc _op_gsay_option (0x811F) — option without an IQ test.

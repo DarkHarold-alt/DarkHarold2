@@ -85,6 +85,15 @@ export const FLOAT_MSG_COLOR: { [type: number]: string } = {
 }
 export const FLOAT_OUTLINE_BLACK = '#000000' // _colorTable[0]
 
+// [dh2] engine_fixes=sfall (sfall BugFixes.cpp op_float_msg_hack, wiki/rp_fixes.md 2.1): BLACK and
+// PURPLE get their own colours instead of CE's grey 10570. sfall reads the engine's NearBlackColor
+// (0x6A4954) and GoodColor (0x6AB4EF), which lie inside _colorTable (0x6A38D0): entries 4228 and
+// 31775, color.pal 15 and 49.
+export const FLOAT_MSG_COLOR_SFALL: { [type: number]: string } = {
+    1: '#202020', // BLACK — 4228
+    5: '#c460a8', // PURPLE — 31775
+}
+
 // Old DH2 colour names still passed by some callers.
 const NAMED: { [name: string]: string } = {
     white: '#fcfcfc',

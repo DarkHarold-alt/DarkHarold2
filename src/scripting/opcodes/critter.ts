@@ -14,6 +14,7 @@ import {
 } from '../../critter.js'
 import { CE_PERKS, getPerkRank, perkApplyEffect, perkNameById } from '../../perks.js'
 import { Config } from '../../config.js'
+import { engineFixes } from '../../engineFixes.js'
 import { Critter, Obj } from '../../object.js'
 import { Player } from '../../player.js'
 import { RollResult, getRandomInt, rollIsCritical, rollIsSuccess, hookRoll } from '../../util.js'
@@ -275,12 +276,18 @@ export const critterOpcodes = {
                 return
             }
             if (amount > 0) {
-                const rank = getPerkRank(player as any, name)
-                if (ce.maxRank !== -1 && rank >= ce.maxRank) {
-                    return
+                // CE adds one rank whatever the amount; [dh2] engine_fixes=sfall adds `amount` ranks,
+                // stopping when one fails (sfall BugFixes.cpp op_critter_add_trait_hook,
+                // wiki/rp_fixes.md 2.1)
+                const times = engineFixes() ? amount : 1
+                for (let n = 0; n < times; n++) {
+                    const rank = getPerkRank(player as any, name)
+                    if (ce.maxRank !== -1 && rank >= ce.maxRank) {
+                        return
+                    }
+                    player.perks.push(name)
+                    perkApplyEffect(target, trait, 1)
                 }
-                player.perks.push(name)
-                perkApplyEffect(target, trait, 1)
             } else {
                 const idx = player.perks.indexOf(name)
                 if (idx >= 0) {
@@ -293,8 +300,10 @@ export const critterOpcodes = {
 
         dbgWarn('script', `critter_add_trait: unhandled traitType ${traitType}`)
     },
-    // CE opCritterRemoveTrait (0x8103) — TRAIT_PERK only: remove every rank.
-    critter_rm_trait(this: Script, obj: Obj, kind: number, param: number, _value: number) {
+    // CE opCritterRemoveTrait (0x8103) — TRAIT_PERK only: remove every rank. [dh2] engine_fixes=sfall
+    // (sfall BugFixes.cpp op_critter_rm_trait_hook, wiki/rp_fixes.md 2.1): `amount` ranks, every rank
+    // when it is negative, none when it is 0.
+    critter_rm_trait(this: Script, obj: Obj, kind: number, param: number, amount: number) {
         if (!isGameObject(obj) || obj.type !== 'critter') {
             return -1
         }
@@ -305,10 +314,12 @@ export const critterOpcodes = {
         const name = perkNameById(param)
         const perks: string[] = (perkRankOwner(obj as Critter) as any).perks ?? [] // perkGetRankData
         if (name) {
-            for (let i = perks.length - 1; i >= 0; i--) {
+            let left = engineFixes() ? amount : -1
+            for (let i = perks.length - 1; i >= 0 && left !== 0; i--) {
                 if (perks[i] !== name) {
                     continue
                 }
+                left--
                 perks.splice(i, 1)
                 perkApplyEffect(obj as Critter, param, -1) // CE perkRemove → perkRemoveEffect
             }
