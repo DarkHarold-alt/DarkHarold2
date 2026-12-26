@@ -168,8 +168,14 @@ der Robe der Kathedrale.
     Vault 13 (`v13ent`). Dort beendet das Skript des Spielers das Spiel (`metarule(13)`), die Seite kehrt ins
     Hauptmenü zurück. Filme und Abspann übersprang der Agent-Modus (`nomovies`). **Spiel gewonnen.**
 
-**Stand:** Ende erreicht, Level 9, Ian lebt. Letzter Spielstand vor dem Verlassen der Kathedrale:
-`r2_95_escape_ground`.
+34. **Das Ende mit Filmen (Nachtest, 26.12.2026).** `r2_95_escape_ground` war nicht mehr vorhanden (weder
+    exportiert noch im Browser), daher ab `r2_55_vats_blown`: der Sieg über den Master von Hand gesetzt (die
+    drei Variablen, die `master.int` setzt), danach nur Spielcode. Kathedralen-Explosion, Vault 13, sieben
+    Folien mit Sprecher, Rede des Overseers, Schlussfilm, Abspann. Drei Fehler gefunden und behoben:
+    CA392 (Folie konnte hängen), CA393 (Schlussszene schwarz), CA394 (Schlussfilm lief zweimal).
+
+**Stand:** Ende erreicht, Level 9, Ian lebt. Der Stand vor dem Verlassen der Kathedrale
+(`r2_95_escape_ground`) ist nicht erhalten.
 
 ## Werkzeug (Agent-Helfer, kein Engine-Code)
 

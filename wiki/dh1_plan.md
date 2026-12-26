@@ -283,8 +283,9 @@ Open after Phase 3:
   menu), 14 years without an ending.
 - Also (2026-12-15): F1's loot window has the lists outside and the body views inside (inventry.cc
   INVENTORY_LOOT_*), Done on the art's own button, no Take All button (the A key).
-- Open: the second run reached the ending (2026-12-17, `agent/JOURNAL_DH1_RUN2.md` step 33) with the movies
-  and the credits skipped (`nomovies`), so that sequence is not yet seen in a real run; the music under a movie in a tab without a user gesture is the browser's autoplay rule.
+- The second run reached the ending (2026-12-17, `agent/JOURNAL_DH1_RUN2.md` step 33) with the movies and
+  the credits skipped (`nomovies`). Seen with them on 2026-12-26 (step 34, from the save after the Vats, the
+  Master's defeat set by hand): it showed CA392, CA393 and CA394, fixed. Open: the music under a movie in a tab without a user gesture is the browser's autoplay rule.
 
 **6 — Checks** (done 2026-12-15)
 

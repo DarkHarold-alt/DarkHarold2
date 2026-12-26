@@ -57,7 +57,8 @@ function buildSubtitleTimings(lines: string[], durationMs: number): number[] {
 // ---------- audio ----------
 
 // CE: endgame.cc:endgameEndingVoiceOverInit → speechLoad (0x4401A0)
-// Load narrator audio; returns element (already started) or null if missing.
+// Load narrator audio; returns the element or null if missing. `start` false: loaded only, as CE's
+// endgameEndingVoiceOverInit — the slide starts it with startNarrator (endgameEndingVoiceOverReset).
 // CE speechLoad(narrator\<name>) → _gsound_speech_play_preloaded: the speech, at the speech
 // volume. The pipeline converts sound/speech/ to audio/speech/<dir>/<name>.mp3 (as the talking
 // heads, talkingHead.ts); playSound looked for audio/narrator/<name>.wav, so the death screen
@@ -74,20 +75,28 @@ function narratorFailed(audio: HTMLAudioElement): void {
     audio.dispatchEvent(new Event(NARRATOR_FAILED))
 }
 
-async function playNarratorAudio(baseName: string): Promise<HTMLAudioElement | null> {
+async function playNarratorAudio(baseName: string, start = true): Promise<HTMLAudioElement | null> {
     if (!baseName) {
         return null
     }
     const ae = services.audioEngine as { speechVolume?: number; masterVolume?: number } | undefined
     const audio = new Audio(await speechUrl(`narrator/${baseName.toLowerCase()}`))
     audio.volume = Math.max(0, Math.min(1, (ae?.speechVolume ?? 1) * (ae?.masterVolume ?? 1)))
+    audio.addEventListener('error', () => narratorFailed(audio), { once: true })
+    if (start) {
+        startNarrator(audio)
+    } else {
+        audio.preload = 'auto'
+    }
+    return audio
+}
+
+function startNarrator(audio: HTMLAudioElement): void {
     audio.play().catch((e) => {
-        dbgWarn('endgame', `narrator ${baseName}: ${String(e)}`)
+        dbgWarn('endgame', `narrator ${audio.src}: ${String(e)}`)
         // a refused play() never ends: tell the waiters, as a load error does (showDeathScreen)
         narratorFailed(audio)
     })
-    audio.addEventListener('error', () => narratorFailed(audio), { once: true })
-    return audio
 }
 
 // Resolve with duration in ms once HTMLAudioElement metadata loads, 0 on failure.
@@ -381,8 +390,9 @@ export async function showStaticSlide(
 
     const subDiv = createSubtitleDiv(overlay)
 
-    // CE: narrator loaded before fade-in
-    const audio = await playNarratorAudio(voiceBaseName)
+    // CE: narrator loaded before the fade-in, started after it. Started here, a page that stalled
+    // for the length of the speech missed its 'ended' and the slide stayed up (known_bugs CA392).
+    const audio = await playNarratorAudio(voiceBaseName, false)
     const speechMs = audio ? await waitAudioDurationMs(audio) : 0
     const fallbackMs = 3000 // CE: delay = 3000 if no speech and no subtitles
 
@@ -411,14 +421,17 @@ export async function showStaticSlide(
         document.addEventListener('keydown', onKey, { once: true })
         overlay.addEventListener('click', done, { once: true })
 
-        if (audio) {
-            audio.addEventListener('ended', done, { once: true })
-        } else if (subtitleLines.length > 0) {
-            // End when last subtitle would have shown
+        // no speech: until the last subtitle has been shown, or 3 s
+        const waitWithoutSpeech = () => {
             const lastTiming = subtitleTimings[subtitleTimings.length - 1]
-            setTimeout(done, lastTiming + 1500)
+            setTimeout(done, subtitleLines.length > 0 ? lastTiming + 1500 : fallbackMs)
+        }
+        if (!audio || failedNarrators.has(audio)) {
+            waitWithoutSpeech()
         } else {
-            setTimeout(done, fallbackMs)
+            audio.addEventListener('ended', done, { once: true })
+            audio.addEventListener(NARRATOR_FAILED, waitWithoutSpeech, { once: true })
+            startNarrator(audio) // CE endgameEndingVoiceOverReset
         }
     })
 
@@ -454,10 +467,7 @@ export async function showPanningSlide(
 
     // CE endgameEndingVoiceOverInit loads the speech now; endgameEndingVoiceOverReset starts
     // it (and the subtitles) a quarter of the way in.
-    const audio = await playNarratorAudio(voiceBaseName)
-    if (audio) {
-        audio.pause()
-    }
+    const audio = await playNarratorAudio(voiceBaseName, false)
     const speechMs = audio ? await waitAudioDurationMs(audio) : 0
 
     // Load image (may be wider than SLIDE_W for panning)
@@ -503,7 +513,7 @@ export async function showPanningSlide(
     let subHandles: number[] = []
     const startVoice = () => {
         if (audio) {
-            void audio.play().catch(() => {})
+            startNarrator(audio)
         }
         subHandles = scheduleSubtitles(subtitleLines, buildSubtitleTimings(subtitleLines, speechMs || 3000), subDiv)
     }
