@@ -209,3 +209,16 @@ export function chooseRing(
     }
     return { box, area: null }
 }
+
+// [dh2] walk_limit: whether the walking area has to grow for a door past the black border `bar`
+// (camera.ts walkBorderBounds; CE has no walk limit, so there it can always be reached). Not when it
+// can be used from a hex inside the border (v13ent's vault door, 2 px past it: growing opened the
+// cliffs), and not further out than half an original view (320×190): those are other rooms of the
+// elevation with a ring of their own (sfchina2/1, newr2/1).
+export function doorNeedsBorder(door: { x: number; y: number }, bar: Box): boolean {
+    const past = (h: { x: number; y: number }, dx: number, dy: number) => {
+        const s = hexToScreen(h.x, h.y)
+        return s.x < bar.minX - dx || s.x > bar.maxX + dx || s.y < bar.minY - dy || s.y > bar.maxY + dy
+    }
+    return past(door, 0, 0) && !past(door, 320, 190) && hexNeighbors(door).every((h) => past(h, 0, 0))
+}

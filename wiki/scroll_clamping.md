@@ -78,7 +78,10 @@ hex outside it, for the player and NPCs alike (`walkBorderBounds`); a mover alre
 outside may still walk. The walking area also takes in every exit grid that has no hex
 inside the border, so all exits stay reachable: of all map elevations only `ncr2`/0
 (exit to map 42) and `redwan1`/1 have such an exit. Doors outside the border widen it the same way
-(2026-12-17): the front doors of DH1's `childrn1`/1 (the Cathedral) are the only way out. known_bugs M15.
+(2026-12-17): the front doors of DH1's `childrn1`/1 (the Cathedral) are the only way out. Only a door that
+cannot be used from inside and lies within half a CE view (320×190 px) of the border does so
+(`scrollAreas.ts doorNeedsBorder`, 2026-12-26: `childrn1`/1, `newr1`/0, `newr3`/0, `gstfarm`/0); a walk up to
+something that fills a hex just past the border ends in front of it (`v13ent`'s vault door). known_bugs M15.
 
 `[dh2] scroll_player_limit=0` / console `setScrollPlayerLimit(false)` (`play.html#dev`) drops the
 480×400 px player limit: the view then goes as far as the ring and the black border

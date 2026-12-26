@@ -25,7 +25,7 @@ import { Config } from '../config.js'
 import { tileToScreen, TILE_WIDTH, TILE_HEIGHT } from '../tile.js'
 import { dbg } from '../logger.js'
 import { frameDue } from '../frameClock.js'
-import { Area, Box, blockerAreas, blockerGroups, chooseRing } from './scrollAreas.js'
+import { Area, Box, blockerAreas, blockerGroups, chooseRing, doorNeedsBorder } from './scrollAreas.js'
 
 // Sprite half-extents added to each object's screen position so the bbox
 // covers the full art footprint, not just the anchor point.
@@ -370,12 +370,13 @@ export function computeScrollBlockerBounds(objects: Obj[]): void {
     _walkBounds = undefined
     // exit grids (misc pid 0x5000010-0x5000017) by destination, for walkBorderBounds
     _exitGroups = new Map()
+    _borderDoors = []
     for (const obj of objects) {
         const pid = obj.pid as number
         // a door counts as well: CE has no walk limit, and a scripted door outside the border can be
         // the only way off an elevation (childrn1's front doors, CHOCDOOR: use → move_to elevation 0)
         if (obj.isDoor && obj.position) {
-            _exitGroups.set(`door/${String(obj.uid)}`, [hexToScreen(obj.position.x, obj.position.y)])
+            _borderDoors.push(obj.position)
             continue
         }
         if (obj.type !== 'misc' || pid < 0x5000010 || pid > 0x5000017 || !obj.position) {
@@ -391,12 +392,13 @@ export function computeScrollBlockerBounds(objects: Obj[]): void {
 }
 
 let _exitGroups: Map<string, Point[]> = new Map()
+let _borderDoors: Point[] = []
 let _walkBounds: typeof CE_CENTER_BOUNDS | null | undefined = undefined
 
 // [dh2] walk_limit=1: where critters may walk (map/pathfinder.ts) — the black border
-// (getActiveScrollBarBounds), widened over any exit grid or door that has no hex inside it, so
-// every exit stays reachable (ncr2's exit to map 42 and one of redwan1's lie outside; DH1
-// childrn1's front doors on elevation 1).
+// (getActiveScrollBarBounds), widened over any exit grid that has no hex inside it, so
+// every exit stays reachable (ncr2's exit to map 42 and one of redwan1's lie outside), and over
+// doors just past it (scrollAreas.ts doorNeedsBorder: DH1 childrn1's front doors on elevation 1).
 // Fixed per elevation, as the border is.
 export function walkBorderBounds(): typeof CE_CENTER_BOUNDS | null {
     const bar = getActiveScrollBarBounds() // may choose the ring again (resets _walkBounds)
@@ -408,7 +410,8 @@ export function walkBorderBounds(): typeof CE_CENTER_BOUNDS | null {
     }
     const b = { ...bar }
     const inside = (p: Point) => p.x >= bar.minX && p.x <= bar.maxX && p.y >= bar.minY && p.y <= bar.maxY
-    for (const hexes of _exitGroups.values()) {
+    const doors = _borderDoors.filter((d) => doorNeedsBorder(d, bar)).map((d) => [hexToScreen(d.x, d.y)])
+    for (const hexes of [..._exitGroups.values(), ...doors]) {
         if (hexes.some(inside)) {
             continue
         }
