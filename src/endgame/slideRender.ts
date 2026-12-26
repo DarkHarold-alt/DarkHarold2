@@ -8,6 +8,8 @@ import { assetUrl } from '../modAssets.js'
 import { speechUrl } from '../speechAudio.js'
 import { Config } from '../config.js'
 import { font3, font4 } from '../uiFont.js'
+import { uiState } from '../state/uiState.js'
+import { UIMode } from '../uiMode.js'
 
 // Slide canvas dimensions (CE: ENDGAME_ENDING_WINDOW_WIDTH/HEIGHT)
 const SLIDE_W = 640
@@ -116,7 +118,16 @@ function waitAudioDurationMs(audio: HTMLAudioElement): Promise<number> {
 
 // ---------- overlay DOM helpers ----------
 
+// The slides, the credits and the death screen hold the game, as CE's own loops do (endgameEndingSlideshowWindowInit:
+// isoDisable; the keys are read by the slide): without it the key that skipped them also worked on the map behind,
+// Escape opened the options menu (known_bugs CA396).
+let modeBefore = UIMode.none
+
 export function createOverlay(): HTMLDivElement {
+    if (!document.getElementById('endgame-overlay')) {
+        modeBefore = uiState.uiMode
+        uiState.uiMode = UIMode.movie
+    }
     const div = document.createElement('div')
     div.id = 'endgame-overlay'
     div.style.cssText = [
@@ -136,7 +147,14 @@ export function createOverlay(): HTMLDivElement {
 }
 
 export function removeOverlay(): void {
-    document.getElementById('endgame-overlay')?.remove()
+    const overlay = document.getElementById('endgame-overlay')
+    if (!overlay) {
+        return
+    }
+    overlay.remove()
+    if (uiState.uiMode === UIMode.movie) {
+        uiState.uiMode = modeBefore
+    }
 }
 
 function createSlideCanvas(overlay: HTMLDivElement): [HTMLCanvasElement, CanvasRenderingContext2D] {

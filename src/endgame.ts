@@ -38,7 +38,7 @@ import {
 import { getDeathEndingFileName, setupDeathEnding, DEATH_REASON_DEATH } from './endgame/deathEndings.js'
 import { isDh1 } from './gameProfile.js'
 import { F1_DEATH_NARRATORS, F1_ENDGAME_PAN_ART, F1_GVAR_CALM_REBELS_2, f1EndgameSlides } from './fo1/endgame.js'
-import { F1_MOVIE_WALKM, F1_MOVIE_WALKW, gameMoviePlay } from './gameMovie.js'
+import { F1_MOVIE_WALKM, F1_MOVIE_WALKW, gameMovieIdle, gameMoviePlay } from './gameMovie.js'
 import { world } from './state/world.js'
 
 export {
@@ -107,6 +107,9 @@ export function slideshowEntries(): EndgameEnding[] | null {
 // Plays slideshowEntries().
 // Called by the endgame_slideshow opcode (0x8146 → scriptsRequestEndgame).
 export async function playSlideshow(): Promise<void> {
+    // CE's script waits in play_gmovie before it asks for the slides (encfite.int map_exit_p_proc:
+    // DERRICK, then endgame_slideshow); here they ran unseen under the movie (known_bugs CA395)
+    await gameMovieIdle()
     const endings = slideshowEntries()
     if (!endings) {
         dbgWarn('endgame', 'lut/endgame.json not found — skipping slideshow')

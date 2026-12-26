@@ -91,7 +91,7 @@ CE: `endgameEndingRenderStaticScene` (`endgame.cc:448`)
 7. Loop until: key pressed, speech ended, subtitles ended, or 3s timeout (if no audio/subtitles)
 8. Fade out (CE: `paletteFadeTo(gPaletteBlack)`)
 
-DH2 (`showStaticSlide`, `endgame.ts`): renders to a 640×480 `<canvas>` DOM overlay. CSS `opacity` transitions replace palette fades. No `.pal` file support (PNG export is already colour-correct). The speech is loaded first and started after the fade-in and 500 ms, as CE; one that is missing or will not play leaves the slide to its subtitles or 3 s (known_bugs CA392). Steps are otherwise structurally equivalent.
+DH2 (`showStaticSlide`, `endgame.ts`): renders to a 640×480 `<canvas>` DOM overlay. CSS `opacity` transitions replace palette fades. No `.pal` file support (PNG export is already colour-correct). The speech is loaded first and started after the fade-in and 500 ms, as CE; one that is missing or will not play leaves the slide to its subtitles or 3 s (known_bugs CA392). The slides wait for a movie still running (`gameMovieIdle`, CA395) and hold the game while they are up (CA396). Steps are otherwise structurally equivalent.
 
 ### 3.2 Panning Slide (`art_num == 327`)
 

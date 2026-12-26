@@ -35,7 +35,14 @@ import { isDh1 } from './gameProfile.js'
 import * as Events from './events.js'
 import { MoviePlayer, mvePlayer, videoPlayer } from './mvePlayer.js'
 
-Events.on('loadMapPost', () => gameMovieFadeOut()) // CE map.cc mapLoad → gameMovieFadeOut
+// CE map.cc mapLoad → gameMovieFadeOut. CE's script waits in play_gmovie, so a movie of map_exit_p_proc is
+// over before the next map loads; here the map can load under the running movie, whose own black then has
+// no later map load to take it away (known_bugs CA395: Fallout 2's end slides and credits stayed black).
+let mapLoadedUnderMovie = false
+Events.on('loadMapPost', () => {
+    mapLoadedUnderMovie = playing !== null
+    gameMovieFadeOut()
+})
 
 // CE game_movie.h MovieId / game_movie.cc:21 gMovieFileNames
 export const MOVIE_IPLOGO = 0
@@ -210,6 +217,13 @@ export function gameMovieIsPlaying(): boolean {
     return playing !== null
 }
 
+/** Resolves once no movie is running (at once when none is). */
+export async function gameMovieIdle(): Promise<void> {
+    while (playing) {
+        await playing
+    }
+}
+
 // CE game_movie.cc:325 gameMovieIsSeen
 export function gameMovieIsSeen(movie: number): boolean {
     return world.seenMovies.has(movie)
@@ -360,6 +374,7 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
     if (moviesWithEffects().has(name)) {
         sideFiles.push(`data/art/cuts/${name}.cfg`)
     }
+    mapLoadedUnderMovie = false
     playing = prefetchAssets(sideFiles).then(
         () =>
             new Promise<void>((resolve) => {
@@ -472,6 +487,9 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
                         fadeLayer.style.opacity = '1'
                         fadedLayer?.remove()
                         fadedLayer = fadeLayer
+                        if (mapLoadedUnderMovie) {
+                            gameMovieFadeOut()
+                        }
                     } else {
                         fadeLayer.remove()
                     }
