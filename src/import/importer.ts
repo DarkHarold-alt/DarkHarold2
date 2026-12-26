@@ -3,8 +3,8 @@
 // project layout the Python pipeline writes (art/, proto/, maps/, lut/lst/, data/,
 // audio/), so the engine loads it unchanged through the service worker (swServe.ts).
 //
-// Not here, as in the plan: crit_table (CE's tables are compiled in), export_movies and
-// export_speech (need ffmpeg: WebCodecs later), decompile_scripts (the VM backend runs the
+// export_movies keeps the .mve files as they are: mvePlayer.ts plays them.
+// Not here, as in the plan: crit_table (CE's tables are compiled in), export_speech, decompile_scripts (the VM backend runs the
 // .int files; main.ts falls back to it when data/scripts/obj_dude.lua is missing),
 // build_mods, write_config (fallout2.cfg missing = CE defaults), compile_ts.
 //
@@ -22,6 +22,7 @@ import { convertGam } from './gam.js'
 import { exportImages, Progress } from './images.js'
 import { convertLsts, sfxListDh1 } from './lst.js'
 import { exportMaps } from './maps.js'
+import { mveInfo } from '../mve.js'
 import { exportProtos } from './protos.js'
 import { convertAudio } from './audio.js'
 import { makeCutouts } from './cutouts.js'
@@ -56,9 +57,10 @@ export function isFo1Game(game: ImportGame): boolean {
 export interface ImportOptions {
     /** the game (default dh2): its stages and formats, as setup.py --game */
     game?: ImportGame
-    /** stages to run (default: every required one, plus export_audio when audio is set) */
+    /** stages to run (default: every required one, plus export_audio / export_movies when set) */
     stages?: string[]
     audio?: boolean
+    movies?: boolean
     /** only these maps (the prototype's one-map import); default all */
     maps?: string[]
     progress?: (stage: string, done: number, total: number, label: string) => void
@@ -101,7 +103,7 @@ export const REQUIRED_STAGES = [
     'convert_endgame',
     'export_maps',
 ]
-export const OPTIONAL_STAGES = ['export_audio']
+export const OPTIONAL_STAGES = ['export_audio', 'export_movies']
 
 /** The required stages one game runs: setup.py's dh1_skips (make_cutouts, convert_endgame) for the
  *  Fallout 1 games, and no world map for the demo (stitch_worldmap: "it has no world map"). */
@@ -166,7 +168,11 @@ export async function mountSources(
 export async function runImport(src: SourceFS, out: Sink, opts: ImportOptions = {}): Promise<StageReport[]> {
     const game = opts.game ?? 'dh2'
     const fo1 = isFo1Game(game)
-    const stages = opts.stages ?? [...requiredStages(game), ...(opts.audio ? OPTIONAL_STAGES : [])]
+    const stages = opts.stages ?? [
+        ...requiredStages(game),
+        ...(opts.audio ? ['export_audio'] : []),
+        ...(opts.movies ? ['export_movies'] : []),
+    ]
     const reports: StageReport[] = []
     const log = opts.log ?? (() => {})
     let kept: KeptSheets | undefined // export_images → stitch_worldmap, make_cutouts
@@ -244,6 +250,18 @@ export async function runImport(src: SourceFS, out: Sink, opts: ImportOptions = 
             case 'export_audio': {
                 const r = await convertAudio(src, sink, { progress })
                 note = `${r.files} sounds`
+                break
+            }
+            case 'export_movies': {
+                const paths = src.list(/^art\/cuts\/[^/]+\.mve$/)
+                for (let i = 0; i < paths.length; i++) {
+                    progress(i, paths.length, paths[i])
+                    const bytes = await src.read(paths[i])
+                    const json = paths[i].replace(/\.mve$/, '.json')
+                    await sink.write(json, JSON.stringify({ ...mveInfo(bytes), mve: true }))
+                    await sink.write(`data/${paths[i]}`, bytes)
+                }
+                note = `${paths.length} movies`
                 break
             }
             default:

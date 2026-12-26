@@ -37,6 +37,8 @@ import { gamePath, isDh1 } from './gameProfile.js'
 import { loadFallout2Cfg, loadModsOrder, loadPreferences, parseModList } from './uiOptions.js'
 import { installRuleTables } from './rules/install.js'
 import { showSplash } from './splash.js'
+import { premadeFiles } from './premade.js'
+import { preloadImport } from './importCache.js'
 import { isMainMenuReturn } from './mainMenuReturn.js'
 import { skipOpeningMoviesLevel } from './init.js'
 import { getFileJSON, prefetchAssets } from './util.js'
@@ -156,6 +158,8 @@ function bootFiles(backend: string): string[] {
         'data/data/city.txt',
         'data/data/ai.txt',
         'data/gvars.json',
+        ...premadeFiles(),
+        'lut/lst/art_skilldex.json',
         'lut/color_lut.json',
         'lut/color_rgb.json',
         `data/scripts/obj_dude.${backend === 'lua' ? 'lua' : 'int'}`,
@@ -386,6 +390,8 @@ window.onload = async function () {
     // install's ddraw.ini, the browser import does not — prefetched either way (a 404 is kept
     // too), so no synchronous request, which the import's service worker would not answer
     const prefetchIni = prefetchAssets(['data/ddraw.ini'])
+    // (needs no answer from the service worker: read from the import itself)
+    const importFiles = preloadImport()
     // the art/ files' version (modAssets.ts setArtVersion): every sprite URL changes when the
     // pipeline re-exports the art, so no stale sheet comes from the browser cache
     setArtVersion(await fileStamp('art/imageMap.json'))
@@ -394,7 +400,7 @@ window.onload = async function () {
     // CE gameInitWithOptions → showSplash while the game loads — not for a ?map / ?crawl
     // start, a return to the main menu, or SkipOpeningMovies=2
     if (!location.search && !isMainMenuReturn() && skipOpeningMoviesLevel() < 2) {
-        showSplash()
+        await showSplash()
     }
     // fallout2.cfg [dh2] script_backend=lua (the default) — start the Lua engine before
     // any script loads. An install whose pipeline did not decompile the scripts (no
@@ -488,6 +494,7 @@ window.onload = async function () {
         assets.proMap = (await cachedJSON('proMap', 'proto/pro.json')) as typeof globalState.proMap
         await prefetch
         await prefetchDude
+        await importFiles
         // the first map's JSON and scripts (map/prefetch.ts), read synchronously by loadMap
         await prefetchMap(initialMapName())
         // continue initialization

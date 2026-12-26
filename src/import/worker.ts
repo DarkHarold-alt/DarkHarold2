@@ -10,6 +10,7 @@ export interface StartMessage {
     archives: File[] // in load order (importer.ts archiveOrder): master.dat, critter.dat, patch000.dat …
     loose: { name: string; file: File }[] // sound/music/*.acm …
     audio: boolean
+    movies: boolean
     maps?: string[]
 }
 
@@ -46,6 +47,7 @@ self.onmessage = async (event: MessageEvent<StartMessage>) => {
         const stages = await runImport(src, sink, {
             game: msg.game,
             audio: msg.audio,
+            movies: msg.movies,
             maps: msg.maps,
             log: (line) => post({ type: 'log', line }),
             progress: (stage, done, total, label) => {

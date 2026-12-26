@@ -76,6 +76,7 @@ the pipeline or the TS compiler.
 |------|---------|------------------------|
 | `src/main.ts` | Boot orchestrator: renderer + shaders, audio, fallout2.cfg / preferences, the IndexedDB asset caches, `initGame` wiring, `heart.update`/`heart.draw` assignments. Split into `playerUse.ts` (object/critter interaction router), `input.ts` (mouse + keyboard handlers via `installInputHandlers()`), `gameTick.ts` (per-tick game loop) | `main.cc` |
 | `src/dataGuard.ts` | `play.html` guard, first in `main.ts` boot: no game data (pipeline `art/imageMap.json` nor a browser import of the page's game: DH2, `games/dh1/`, `games/dh1demo/`) → a message linking to `import.html`; an import the service worker does not serve yet (hard reload, first visit) → one reload (`wiki/browser_import_plan.md`) | — (DH2 addition) |
+| `src/importCache.ts` | Boot under a browser import: its small folders (scripts, texts, tables, premade characters) from OPFS into `fileCache.ts`, as a synchronous request misses the service worker | — (DH2 addition) |
 | `src/import/startPage.ts` | Start page (`index.html`): a card per game (DH2, DH1, the 1997 demo) with **Play** when its data is there (browser import, or the pipeline's files on the server), else **Import** | — (DH2 addition) |
 | `src/heart.ts` | 60 Hz rAF game loop (`heart.update` / `heart.draw`); exposes `_stepOnly` for headless testing | `main.cc` (game loop) |
 | `src/frameClock.ts` | The game logic's clock: one time per frame (`gameNow()`, set by `heart.ts`), read by the tick, animations, projectiles and script timers, so frames replay exactly (`wiki/action_recorder.md`) | — (DH2; CE `getTicks()`) |
@@ -238,7 +239,8 @@ All UI files render to DOM elements over the WebGL canvas.
 | `src/radiation.ts` | `critterAdjustRadiation`, midnight `checkRads`, `processRads` and radiation timed events (`critter.cc`) |
 | `src/rest.ts` | Pip-Boy rest: `pipboyRestSteps` (CE `pipboy.cc pipboyRest`, the frame loop firing the queue up to its head + 1 per frame), the rest options with `_ClacTime`, `_Check4Health` / `_AddHealth`; driven by `uiPipBoy/shell.ts` and `src/restcheck.ts` |
 | `src/random.ts` | Park-Miller RNG with MSVC rand seeding and chi-square check; `randomBetween` (`random.cc`) |
-| `src/gameMovie.ts` | `gameMoviePlay` for the WebM movies (subtitles from `.sve`, fades from `.cfg`, seen-movie set) (`game_movie.cc`) |
+| `src/mve.ts`, `src/mvePlayer.ts` | Interplay MVE decoder (picture, palette, sound) and its canvas player, for the browser import's original movies | `movie_lib.cc` |
+| `src/gameMovie.ts` | `gameMoviePlay` for the movies: WebM (pipeline) or MVE (browser import) (subtitles from `.sve`, fades from `.cfg`, seen-movie set) (`game_movie.cc`) |
 | `src/talkingHead.ts` | Talking heads: fidgets, reactions, lip-synced speech from `.lip` files (`game_dialog.cc`, `lips.cc`) |
 | `src/floatText.ts` | Floating text over critters in the CE interface font (text_object.cc textObjectAdd: wrap, outline, float_msg colours) |
 | `src/uiOptions/fallout2Cfg.ts` | Reads `fallout2.cfg` into Config at startup (`config.cc`, `settings.cc`) |
@@ -342,7 +344,7 @@ scripts.lst (2026-10-18) finds a handler for all 192 opcodes they use; metarule 
 <!-- audited: 2026-06-18 -->
 | Active skill use | `src/skillUse.ts` | CE `skillUse` port (C59): heal ranges, party-best `skillRoll`, robots, time per attempt, saved use slots, skill XP; Lockpick / Traps / Science script-driven as CE. Only the palette fade is left out. |
 | Subtitles / speech audio | `src/talkingHead.ts`, `src/gameMovie.ts` | Talking-head speech with lip sync (P4); movie subtitles from `.sve` (S15). |
-| Movie playback | `src/gameMovie.ts`, `tools/convertMovies.py` | `play_gmovie` / startup / ARTIMER / endgame movies play as WebM (S15). |
+| Movie playback | `src/gameMovie.ts`, `tools/convertMovies.py` | `play_gmovie` / startup / ARTIMER / endgame movies play as WebM (S15), under the browser import from the original MVE (`src/mvePlayer.ts`). |
 | Endgame slideshow | `src/endgame.ts` | `endgame_slideshow` (0x8146) and `endgame_movie` (0x8148) wired. `playSlideshow()` iterates `lut/endgame.json`, shows static/panning PNG slides in a DOM overlay with narrator audio and subtitle support. `setupDeathEnding()` selects a death ending via weighted random from `lut/enddeath.json`. Split per wiki/ts-split-refactor.md §19: `endgame/deathEndings.ts` (selection) + `endgame/slideRender.ts` (slide rendering). See `wiki/endgame.md` and `wiki/known_bugs.md §23`. |
 | Karma titles / town reputation | `src/player.ts`, `src/uiCharacter/viewer.ts`, `src/combat/whoHitMe.ts` | Karma titles (R1), town rep tiers (R2). CE has no engine-side reaction modifier (`_reaction_influence_` = 0); its one reaction write, −3 on being hit by the player, is ported (C19). |
 | NPC schedule AI | `src/gameTick.ts` | Script-driven, as in CE: one `critter_p_proc` per tick round-robin (`_script_chk_critters`); the DH2 engine wander/follow inventions were removed 2026-10-06. |

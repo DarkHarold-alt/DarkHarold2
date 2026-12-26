@@ -14,13 +14,32 @@ interface Prefetched {
 const files = new Map<string, Prefetched>()
 let syncFallbacks = 0
 
+// Whole folders of a browser import (importCache.ts), by path without the last '/'. Names are lower case
+// (import/opfs.ts), and a path in such a folder that is not there does not exist.
+const folders = new Map<string, Map<string, Uint8Array>>()
+
+export function keepFolder(path: string, content: Map<string, Uint8Array>): void {
+    folders.set(path, content)
+}
+
+function fromFolder(path: string): Prefetched | undefined {
+    const lower = path.toLowerCase()
+    for (const [folder, content] of folders) {
+        if (lower.startsWith(folder + '/')) {
+            const bytes = content.get(lower)
+            return bytes ? { status: 200, bytes } : { status: 404, bytes: new Uint8Array(0) }
+        }
+    }
+    return undefined
+}
+
 /** Fetch `paths` (keys as the loaders spell them; `urlFor` maps a path to the URL to fetch, e.g.
  *  an active mod's copy) and keep them for the synchronous loaders. A path already held is
  *  skipped. A failed request is not kept: the loader then requests it itself. */
 export async function prefetchFiles(paths: string[], urlFor: (path: string) => string = (p) => p): Promise<void> {
     await Promise.all(
         [...new Set(paths)]
-            .filter((p) => !files.has(p))
+            .filter((p) => !files.has(p) && !fromFolder(p))
             .map(async (p) => {
                 try {
                     const response = await fetch(urlFor(p))
@@ -34,7 +53,7 @@ export async function prefetchFiles(paths: string[], urlFor: (path: string) => s
 
 /** The prefetched file: its HTTP status and body, or undefined (then load it synchronously). */
 export function prefetched(path: string): Prefetched | undefined {
-    const file = files.get(path)
+    const file = files.get(path) ?? fromFolder(path)
     if (!file) {
         syncFallbacks++
     }

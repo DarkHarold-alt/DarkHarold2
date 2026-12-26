@@ -68,6 +68,7 @@ import { uiPort } from './uiPort.js'
 import { Combat, type SavedCombat } from './combat/Combat.js'
 import { gameErrorLog, type SavedErrorLog } from './errorLog.js'
 import { missingMapImage } from './map/missingImage.js'
+import { whenMapFetched } from './map/prefetch.js'
 
 // Saving and loading support
 
@@ -929,35 +930,37 @@ export function load(id: number): void {
             // render frame, using the same isLoading gate as loadNewMap. This
             // prevents the floor FBO from being baked with null (missing) tiles
             // when images haven't been loaded in this session yet.
-            let mapImages: string[]
-            try {
-                mapImages = getFileJSON('maps/' + save.currentMap + '.images.json') ?? []
-            } catch {
-                mapImages = []
-            }
-            const toLoad = mapImages.filter((img) => assets.images[img] === undefined)
+            whenMapFetched(save.currentMap, () => {
+                let mapImages: string[]
+                try {
+                    mapImages = getFileJSON('maps/' + save.currentMap + '.images.json') ?? []
+                } catch {
+                    mapImages = []
+                }
+                const toLoad = mapImages.filter((img) => assets.images[img] === undefined)
 
-            if (toLoad.length === 0) {
-                applyState()
-                return
-            }
+                if (toLoad.length === 0) {
+                    applyState()
+                    return
+                }
 
-            globalState.isLoading = true
-            assets.loadingAssetsTotal = toLoad.length
-            assets.loadingAssetsLoaded = 0
-            assets.loadingLoadedCallback = applyState
+                globalState.isLoading = true
+                assets.loadingAssetsTotal = toLoad.length
+                assets.loadingAssetsLoaded = 0
+                assets.loadingLoadedCallback = applyState
 
-            for (const img of toLoad) {
-                ensureCycleMask(img)
-                heart.graphics.newImage(
-                    img + '.png',
-                    (r: HTMLImageElement) => {
-                        assets.images[img] = r
-                        assets.loadingAssetsLoaded++
-                    },
-                    () => missingMapImage(img),
-                )
-            }
+                for (const img of toLoad) {
+                    ensureCycleMask(img)
+                    heart.graphics.newImage(
+                        img + '.png',
+                        (r: HTMLImageElement) => {
+                            assets.images[img] = r
+                            assets.loadingAssetsLoaded++
+                        },
+                        () => missingMapImage(img),
+                    )
+                }
+            })
         }
     })
 }

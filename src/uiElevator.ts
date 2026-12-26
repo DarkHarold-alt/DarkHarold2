@@ -22,7 +22,8 @@ limitations under the License.
 import { world } from './state/world.js'
 import { uiState } from './state/uiState.js'
 import { services } from './state/services.js'
-import { Elevator } from './data.js'
+import { Elevator, lookupMapName } from './data.js'
+import { whenMapFetched } from './map/prefetch.js'
 import { hexDistance } from './geometry.js'
 import type { Point } from './geometry.js'
 import { ceElevatorStartLevel } from './ceElevators.js'
@@ -230,7 +231,7 @@ export function elevatorArrive(mapID: number, level: number, tile: number, posit
     }
     if (mapID !== map.mapID) {
         dbg('map', `[Elevator] → map ${mapID}, level ${level} @ (${position.x}, ${position.y})`)
-        map.loadMapByID(mapID, position, level, ROTATION_SE)
+        whenMapFetched(lookupMapName(mapID), () => map.loadMapByID(mapID, position, level, ROTATION_SE))
         return
     }
     dude.clearAnim()

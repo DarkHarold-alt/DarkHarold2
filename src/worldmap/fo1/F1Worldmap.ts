@@ -10,6 +10,7 @@ import { services } from '../../state/services.js'
 import { UIMode } from '../../uiMode.js'
 import { assetUrl } from '../../modAssets.js'
 import { getMessage } from '../../util.js'
+import { whenMapFetched } from '../../map/prefetch.js'
 import { uiLog } from '../../messageLog.js'
 import { dbg } from '../../logger.js'
 import { getGlobalVar, setGlobalVar } from '../../globalVars.js'
@@ -574,7 +575,8 @@ function loadTownMap(file: string, mapIndex: number): void {
     dbg('worldmap', `[F1 worldmap] loading map ${t.file}, map index ${t.mapIndex}`)
     closeUi()
     setGlobalVar(F1_GVAR_LOAD_MAP_INDEX, t.mapIndex)
-    world.gMap!.loadMap(t.file.replace(/\.map$/i, '').toLowerCase())
+    const name = t.file.replace(/\.map$/i, '').toLowerCase()
+    whenMapFetched(name, () => world.gMap!.loadMap(name))
 }
 
 /** world_map(ctx) */

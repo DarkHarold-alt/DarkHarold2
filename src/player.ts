@@ -26,6 +26,8 @@ import { Critter, createObjectWithPID, Obj, WeaponObj } from './object.js'
 import { centerCamera } from './renderer.js'
 import { fromTileNum } from './tile.js'
 import { MapTransition, transitionPlan } from './mapTransition.js'
+import { lookupMapName } from './data.js'
+import { whenMapFetched } from './map/prefetch.js'
 import { drawHP, updateIndicatorBar } from './hudRefresh.js'
 import { uiWorldMap } from './ui.js'
 import { uiLog } from './messageLog.js'
@@ -597,14 +599,16 @@ export class Player extends Critter {
             uiWorldMap(isDh1() && plan.action === 'townmap')
         } else if (plan.action === 'load') {
             const position = plan.place ? fromTileNum(t.tile) : undefined
-            gMap.loadMapByID(
-                t.map,
-                position,
-                plan.place ? t.elevation : undefined,
-                plan.place ? t.rotation : undefined,
-                afterPlace,
-            )
-            Events.emit('mapTransition', t.map) // CE mapHandleTransition → wmTeleportToArea
+            whenMapFetched(lookupMapName(t.map), () => {
+                gMap.loadMapByID(
+                    t.map,
+                    position,
+                    plan.place ? t.elevation : undefined,
+                    plan.place ? t.rotation : undefined,
+                    afterPlace,
+                )
+                Events.emit('mapTransition', t.map) // CE mapHandleTransition → wmTeleportToArea
+            })
         } else if (plan.place) {
             // same map, another elevation: no reload. CE objectSetLocation sets the dude's tile
             // first, then mapSetElevation → _partyMemberSyncPosition places the party around it

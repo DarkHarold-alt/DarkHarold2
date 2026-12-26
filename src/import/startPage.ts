@@ -21,7 +21,8 @@ async function showGame(game: ImportGame): Promise<void> {
     const ready = manifest !== null || (await onServer(game))
     card.classList.toggle('ready', ready)
     card.querySelector('.state')!.textContent = manifest
-        ? `Imported ${new Date(manifest.date).toLocaleDateString()}, ${(manifest.bytes / 1e6).toFixed(0)} MB`
+        ? `Imported ${new Date(manifest.date).toLocaleDateString()}, ${(manifest.bytes / 1e6).toFixed(0)} MB` +
+          (manifest.stages.some((s) => s.name === 'export_movies') ? '' : '. No movies: import again to get them.')
         : ready
           ? 'Game files found on this server'
           : 'Not imported yet'

@@ -20,7 +20,8 @@ limitations under the License.
 //
 // The Interplay MVEs are converted by tools/convertMovies.py (export_movies stage)
 // to art/cuts/<name>.webm plus art/cuts/<name>.json { fps } — the MVE timer rate,
-// which is what .SVE subtitle and .CFG effect frame numbers count in.
+// which is what .SVE subtitle and .CFG effect frame numbers count in. The browser import
+// keeps the .mve itself (`mve` in the .json): mvePlayer.ts decodes it.
 
 import { UIMode } from './uiMode.js'
 import { Config } from './config.js'
@@ -32,6 +33,7 @@ import { getFileText, parseIni, prefetchAssets } from './util.js'
 import { assetUrl } from './modAssets.js'
 import { isDh1 } from './gameProfile.js'
 import * as Events from './events.js'
+import { MoviePlayer, mvePlayer, videoPlayer } from './mvePlayer.js'
 
 Events.on('loadMapPost', () => gameMovieFadeOut()) // CE map.cc mapLoad → gameMovieFadeOut
 
@@ -283,11 +285,12 @@ function loadEffects(name: string): FadeEffect[] {
     }
 }
 
-function loadFps(name: string): number {
+function loadInfo(name: string): { fps: number; mve: boolean } {
     try {
-        return JSON.parse(getFileText(`art/cuts/${name}.json`)).fps || 15
+        const info = JSON.parse(getFileText(`art/cuts/${name}.json`))
+        return { fps: info.fps || 15, mve: info.mve === true }
     } catch {
-        return 15
+        return { fps: 15, mve: false }
     }
 }
 
@@ -348,7 +351,7 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
     }
     dbg('script', `[Movie] playing ${name}.mve (flags 0x${flags.toString(16)})`)
 
-    // the side files first (loadSubtitles, loadEffects, loadFps read them synchronously): under the
+    // the side files first (loadSubtitles, loadEffects, loadInfo read them synchronously): under the
     // browser import a synchronous request would miss the service worker (wiki/browser_import_plan.md)
     const sideFiles = [`art/cuts/${name}.json`]
     if (Config.ui.subtitles && moviesWithSubtitles().has(name)) {
@@ -386,23 +389,28 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
                     background: '#000',
                     overflow: 'hidden',
                 })
-                const video = document.createElement('video')
-                video.src = assetUrl(`art/cuts/${name}.webm`)
-                video.preload = 'auto'
-                video.playsInline = true
-                // No browser chrome on the movie: Chrome otherwise overlays its own cast /
-                // picture-in-picture buttons on <video>, and those layers could linger after
-                // the element was removed (until the next repaint, e.g. a tab switch).
-                video.controls = false
-                video.disablePictureInPicture = true
-                ;(video as any).disableRemotePlayback = true
-                video.setAttribute('controlslist', 'nodownload nofullscreen noremoteplayback')
-                Object.assign(video.style, {
+                let finished = false
+                const { fps, mve } = loadInfo(name)
+                const unavailable = () => {
+                    if (finished) {
+                        return
+                    }
+                    dbgWarn(
+                        'script',
+                        `[Movie] ${name} unavailable — run the export_movies pipeline stage, or import the game again`,
+                    )
+                    void finish()
+                }
+                const video: MoviePlayer = mve
+                    ? mvePlayer(assetUrl(`data/art/cuts/${name}.mve`), () => void finish(), unavailable)
+                    : videoPlayer(assetUrl(`art/cuts/${name}.webm`), () => void finish(), unavailable)
+                Object.assign(video.element.style, {
                     position: 'absolute',
                     left: '0',
                     width: MOVIE_W + 'px',
                     top: '80px',
                     height: '320px',
+                    objectFit: 'contain', // Fallout 1's movies are 432 pixels wide
                 })
                 const sub = document.createElement('div')
                 // CE movie.cc:629 — subtitle strip centered between the movie's bottom and 480.
@@ -418,15 +426,13 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
                 })
                 const fx = document.createElement('div') // moviefx colour fades over the movie
                 Object.assign(fx.style, { position: 'absolute', inset: '0', opacity: '0', pointerEvents: 'none' })
-                box.append(video, fx, sub)
+                box.append(video.element, fx, sub)
                 screen.appendChild(box)
 
                 // CE: subtitles only when the preference is on AND the .sve exists.
                 const subtitles = Config.ui.subtitles ? loadSubtitles(name) : []
                 const effects = loadEffects(name)
-                const fps = loadFps(name)
                 let subIdx = 0
-                let finished = false
 
                 // CE movie.cc movieStop/_movieClose: stop, release the stream, close the window
                 // — in that order, every exit path (end, skip, error) through this one place.
@@ -436,10 +442,8 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
                         return
                     }
                     finished = true
-                    video.removeEventListener('timeupdate', update)
-                    video.pause()
-                    video.removeAttribute('src') // release the media pipeline (and its overlay layers)
-                    video.load()
+                    clearInterval(updateTimer)
+                    video.stop()
                     document.removeEventListener('keydown', onInput, true)
                     screen.removeEventListener('mouseup', onInput, true)
                     if (resumeListener) {
@@ -505,7 +509,7 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
                     }
                     fx.style.opacity = String(alpha)
                 }
-                // rAF for smooth fades; timeupdate as well so subtitles advance even when
+                // rAF for smooth fades; a timer as well so subtitles advance even when
                 // rAF is throttled (background tab).
                 const tick = () => {
                     if (!finished) {
@@ -513,19 +517,7 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
                         requestAnimationFrame(tick)
                     }
                 }
-                video.addEventListener('timeupdate', update)
-
-                video.addEventListener('ended', () => void finish())
-                video.addEventListener('error', () => {
-                    if (finished) {
-                        return
-                    } // the teardown's own src removal
-                    dbgWarn(
-                        'script',
-                        `[Movie] art/cuts/${name}.webm unavailable — run the export_movies pipeline stage`,
-                    )
-                    void finish()
-                })
+                const updateTimer = setInterval(update, 250)
 
                 const start = async () => {
                     if (flags & GAME_MOVIE_STOP_MUSIC) {
@@ -554,9 +546,11 @@ export function gameMoviePlay(movie: number, flags: number): Promise<void> {
                     // CE gameMoviesInit / backgroundSoundSetVolume → movieSetVolume: the music volume
                     // × 0.94 (under the master mix), nothing when the music is off
                     const musicOn = Config.engine.soundsEnabled && Config.engine.musicEnabled
-                    video.volume = musicOn
-                        ? Math.max(0, Math.min(1, (audio?.musicVolume ?? 1) * 0.94 * (audio?.masterVolume ?? 1)))
-                        : 0
+                    video.setVolume(
+                        musicOn
+                            ? Math.max(0, Math.min(1, (audio?.musicVolume ?? 1) * 0.94 * (audio?.masterVolume ?? 1)))
+                            : 0,
+                    )
                     try {
                         await video.play()
                     } catch {

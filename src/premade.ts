@@ -114,6 +114,11 @@ export function parseGcd(view: DataView): PremadeCharacter {
     }
 }
 
+/** The files the selector reads (synchronously): main.ts fetches them at boot. */
+export function premadeFiles(): string[] {
+    return PREMADE_CHARACTERS.flatMap((c) => [`data/${c.file}.gcd`, `data/${c.file}.bio`])
+}
+
 export function loadPremade(index: number): PremadeCharacter {
     return parseGcd(getFileBinarySync(`data/${PREMADE_CHARACTERS[index].file}.gcd`))
 }

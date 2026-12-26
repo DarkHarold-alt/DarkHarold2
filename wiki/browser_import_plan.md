@@ -35,7 +35,7 @@ browser's private storage (OPFS) and the engine loads it as before.
 | `convert_endgame` | yes (ending) | `lut/endgame.json`, `lut/enddeath.json`. |
 | `convert_gam` | **yes** | `data/gvars.json`, `data/maps/*.mvars.json`. |
 | `export_audio` | optional | Sound effects + music as WAV. The game runs silent without it. |
-| `export_movies` | optional | MVE → WebM needs ffmpeg; skipped movies are skipped as with a missing ffmpeg today. |
+| `export_movies` | optional | **Done 2026-12-26** without ffmpeg: the import keeps the `.mve` files (about 210 MB for Fallout 2) and `src/mvePlayer.ts` plays them with `src/mve.ts`, a port of CE `movie_lib.cc`. |
 | `export_speech` | optional | Talking-head speech ACM → MP3 needs ffmpeg; heads still talk with subtitles. |
 | `decompile_scripts` | optional | The VM backend runs the `.int` files; `main.ts` already falls back to it when `data/scripts/obj_dude.lua` is missing (verified in the prototype: "no decompiled scripts … running the .int scripts"). |
 | `write_config` | no | Without `fallout2.cfg` the engine uses CE defaults (`loadFallout2Cfg`); options persist in localStorage. |
@@ -133,7 +133,7 @@ the end) — expected ~25–30 s with 4 workers.
 | Import time with sound | +7–8 min | **+5 s** |
 | Peak memory | ~750 MB per worker (DATs in MEMFS) | DATs read in place with `Blob.slice`; per file only its bytes (largest sheet ~50 MB) |
 | Extra download | ~10 MB Brotli (17.8 MB raw), every first visit | **0** (the ~170 kB source compiles into `js/import/`, loaded only by `import.html`) |
-| Movies / speech | no (subprocess / ffmpeg) | not yet; WebCodecs or a small MVE decoder later |
+| Movies / speech | no (subprocess / ffmpeg) | movies: the MVE decoder (2026-12-26); speech not yet |
 | Lua scripts | int2lua runs (1.0–1.5×) | **not ported**: VM backend (`.int`) instead |
 | Maintenance | **one** code base: a pipeline fix lands in both | two implementations of the same converters; drift risk |
 | Correctness risk | none beyond Pyodide quirks | every port checked value / pixel / byte-equal against Python on the full vanilla data |
@@ -316,6 +316,14 @@ does, by walking onto an exit grid).
 Still synchronous, and so failing under the import when they happen: a script a script creates with a
 computed sid or from its proto, and a `.msg` read with a computed list number.
 
+**2026-12-26, no more single fixes for the small files:** a player's import showed no premade characters, no
+splash pictures, and the exit grid into the Temple of Trials did not load its map — all synchronous reads.
+Now `src/importCache.ts` reads the import's small folders (`data/scripts`, `data/text`, `data/data`,
+`data/premade`, `data/maps`, `lut/lst`) from OPFS into `fileCache.ts` before the game starts, so a synchronous
+read of any of them (the ones above included) is answered from memory, a missing file too. Every change of map
+— exit grids, stairs, elevators, Fallout 1's town map, a save on another map — goes through
+`map/prefetch.ts whenMapFetched`, which fetches the map's files first. The splash fetches its picture.
+
 **Alternative: a resolver in `assetUrl()`** (`blob:` URLs from OPFS). Rejected: `assetUrl` is
 synchronous while OPFS is async, so every asset would need a pre-built path → blob URL table
 (~19 000 entries) before boot; the synchronous `getFile*` XHRs cannot read OPFS at all; CSS
@@ -399,7 +407,8 @@ not new with the import, but not checked here.
 | `npm run smoke` against an import-only setup (0 page errors, 0 synchronous requests that miss the worker) | **done** 2026-12-19 (`SMOKE_IMPORT=1`) |
 | Mods (`build_mods`: a mod `.dat` → `mods/<name>/` + manifest) | 1 day |
 | DH1 / `dh1demo` output layout and profile switch on the import page | **done** 2026-12-20 (§4 "Fallout 1 and the 1997 demo"; both checked end to end) |
-| Movies (MVE → WebM) and speech (ACM → MP3/WAV): WebCodecs `AudioEncoder`/`VideoEncoder` + an MVE decoder port | 3–5 days (optional; speech as WAV is easy: `audio.ts` already decodes ACM) |
+| Movies: an MVE decoder port | **done** 2026-12-26 (`src/mve.ts`) |
+| Speech (ACM → MP3/WAV) | open (optional; speech as WAV is easy: `audio.ts` already decodes ACM) |
 | Lua: int2lua under Pyodide on demand, or a TS port | 1 day (Pyodide) / 5+ days (port) |
 
 The `src/import/` modules import no game or DOM code (they run in a worker and in Node), so

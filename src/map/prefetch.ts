@@ -8,6 +8,8 @@ import { lookupScriptName } from '../data.js'
 import { prefetched } from '../fileCache.js'
 import { dbg } from '../logger.js'
 import { loadPRO } from '../pro.js'
+import { assets } from '../state/assets.js'
+import globalState from '../globalState.js'
 import { getFileJSON, prefetchAssets } from '../util.js'
 
 /** The parts of a map JSON object (tools/fomap.py) that name its script. */
@@ -77,6 +79,29 @@ function scannedScriptNames(bytes: Uint8Array): { scripts: string[]; messages: s
         }
     }
     return { scripts, messages }
+}
+
+/** Fetches a map's files, then runs `load` (which calls loadMap): at once when they are here already.
+ *  Meanwhile the game shows its loading bar and takes no input, as during the load itself. Every
+ *  change of map needs it: a synchronous request would miss the browser import's service worker
+ *  (the exit grid into the Temple of Trials did). */
+export function whenMapFetched(mapName: string | null, load: () => void): void {
+    if (!mapName) {
+        load() // loadMapByID reports it
+        return
+    }
+    if (prefetched(`maps/${mapName}.json`) && prefetched(`maps/${mapName}.images.json`)) {
+        load()
+        return
+    }
+    globalState.isLoading = true
+    assets.loadingAssetsTotal = 1
+    assets.loadingAssetsLoaded = 0
+    assets.loadingLoadedCallback = null
+    void prefetchMap(mapName).finally(() => {
+        globalState.isLoading = false
+        load()
+    })
 }
 
 export async function prefetchMap(mapName: string): Promise<void> {

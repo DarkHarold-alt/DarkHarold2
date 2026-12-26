@@ -19,7 +19,7 @@ limitations under the License.
 // faded in from black (DH2: shown at once, see showSplash); n is [system] splash, and the next start shows the next one (CE
 // writes splash + 1 back to fallout2.cfg; DH2 keeps it in localStorage).
 
-import { getFileBinarySync } from './util.js'
+import { getFileBinarySync, prefetchAssets } from './util.js'
 import { gameStorageName, isDh1 } from './gameProfile.js'
 
 // fallout2-ce 7. DH1: fallout1-ce game.cc SPLASH_COUNT is 10, but master.dat holds splash0..4 and
@@ -104,13 +104,15 @@ export function hideSplash(): void {
 }
 
 /** Shows the splash while the game loads. */
-export function showSplash(): void {
+export async function showSplash(): Promise<void> {
     let index = 0
     try {
         index = Math.max(0, parseInt(localStorage.getItem(STORAGE_KEY) ?? '0', 10) || 0) % SPLASH_COUNT
     } catch {
         /* private mode */
     }
+    // first, or the synchronous read misses the browser import's service worker
+    await prefetchAssets([`data/art/splash/splash${index}.rix`])
     const splash = loadSplash(index)
     if (!splash) {
         return
