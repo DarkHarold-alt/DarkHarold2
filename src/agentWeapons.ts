@@ -279,12 +279,12 @@ export function weaponInfo(w: Obj, holder: Critter, target?: Critter): WeaponInf
     }
 }
 
-/** every weapon `holder` carries (hands and pack), best first */
+/** every weapon `holder` carries (hands and pack), best first; an NPC's fist placeholder is no weapon */
 export function weaponsOf(holder: Critter, target?: Critter): WeaponInfo[] {
     const seen = new Set<Obj>()
     const all: Obj[] = []
     for (const w of [holder.leftHand, holder.rightHand, ...holder.inventory] as (Obj | undefined)[]) {
-        if (w && objectIsWeapon(w) && !seen.has(w)) {
+        if (w && isRealWeapon(w) && !seen.has(w)) {
             seen.add(w)
             all.push(w)
         }
@@ -295,7 +295,12 @@ export function weaponsOf(holder: Critter, target?: Critter): WeaponInfo[] {
 /** the weapon a critter fights with: the player's active hand, an NPC's right hand (Critter.ts) */
 function heldWeapon(c: Critter): Obj | null {
     const w = c.isPlayer ? c.equippedWeapon : (c.rightHand as Obj | undefined)
-    return w && objectIsWeapon(w) ? w : null
+    return w && isRealWeapon(w) ? w : null
+}
+
+/** a weapon item, not the proto-less fist an NPC's empty right hand holds (Critter.makeFist; AG210) */
+function isRealWeapon(w: Obj): boolean {
+    return objectIsWeapon(w) && !!w.pro
 }
 
 /** The best unarmed move of an empty hand, scored as weaponInfo scores a weapon (AG190): damage as

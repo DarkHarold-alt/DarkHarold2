@@ -46,7 +46,7 @@ import { appendItemSlot, $id, clearEl, showv, hidev, off, makeEl } from './uiDom
 
 // --- Loot screen -----------------------------------------------------------
 
-function uiEndLoot() {
+export function uiEndLoot() {
     uiState.uiMode = UIMode.none
     for (const t of ['lMove', 'lTakeAll', 'lDone']) {
         setReplayControl(t, null)

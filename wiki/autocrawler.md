@@ -1839,3 +1839,48 @@ stand-up was missed under load: the checker's quiet wait (600 ms) was shorter th
 art's first fetch, so the wait is now 1.2 s. Rerun after that: 341/341, 0 mismatches.
 
 <!-- audited: 2026-12-09 -->
+
+## 69. Leftover state around transitions (`npm run statecheck`, 2026-12-14)
+
+`tools/statecheck.mjs` (`src/statecheck.ts`) looks for the class of bug the agent playthroughs kept
+finding and unit tests miss: state or callbacks left behind by a transition (CA300 an AI turn callback
+after `_combat_over`, CA253 / AG170 the drag's click blocker, CA181, CA203 the death screen). Each
+scenario plays a transition in a headless game, waits until the game waits for the player, and then
+checks the invariants (`stateProbe`, twice 0.7 s apart):
+- no page error, uncaught exception or unhandled rejection (also the game's own error log);
+- outside combat no combat state (`combat.cc _combat_over` / `combatReset`): no `Combat`, combat not
+  active, no critter with AI turn state; in combat every combatant still in the game;
+- no queue event for an object that left the game (`queue.cc _queue_leaving_map` / `queueExit`), and no
+  animation callback of a critter that left with its map running afterwards;
+- no UI mode without its window, no window without a mode, no drag image or drag class, no
+  `game_ui_disable` outside combat, no map transition waiting with no window open;
+- the next real click on a free hex walks the dude there;
+- the game loop goes on: frames run, and game time passes outside combat.
+
+Scenarios: `combat-win` (two hostile scorpions killed with fists, the map's other critters taken off:
+CE `_combat_should_end` keeps a combat going while any combatant of another team is in it),
+`combat-leave` (a `load_map` mid-combat: `map.cc mapSetTransition` ends the combat), `death-load` (the
+dude killed in combat, the death screen, Escape, the main menu, a load), `load-combat` (in the dude's
+turn and during an AI attack animation), `load-walk`, `load-dialogue` (with a dialogue and with the
+barter screen open, klamall), `map-pending` (a script timer, a spawned critter and the dude walking),
+`drag-inventory` / `drag-loot` / `drag-barter` (a real mouse drag, and one released with no click after
+it, then Done / Talk must work), `close-walking` (the Pip-Boy and the inventory opened and closed
+during a walk, a dialogue ended by its last option). `--only a,b`, `--trace`, `--json out.json`.
+
+The page runs with `#dev`, not `#agent`: the agent's background clock steps missed frames from a
+worker, and `settle()` steps them itself; in a headless swiftshader page that stalled the page for
+seconds per frame (one `settle()` came back after 160 s). The scenarios use the game's own entry
+points instead (`playerUse`, the keys, the mouse) and wait from outside the page.
+
+Found CA320 (a load with the barter screen open left `uiMode` on barter: no clicks, keys or map
+transitions until a reload), CA321 (the barter box's late pop-up callback showed it after the screen
+was left) and CA322 (the drag's click blocker ate the next click after a real mouse drop too, as CA253).
+The Pip-Boy runs with `pipboyAvailableAtStart` (the temple start has none: misc.msg 7000).
+A scenario that does not reach its transition (no merchant, a window that does not open) counts as
+"not reached" and fails the run. Run after the fixes: 11 scenarios, 18 transitions, 0 problems, 0 not
+reached, 432 s (swiftshader). CA300 (PR #100) was not reproduced on this branch: the fights here end
+with the dude's kill, not with an AI attacker's callback after `_combat_over`.
+
+<!-- audited: 2026-12-14 --> Flagged and ruled out: scenery fire pits keep their looping animation's
+callback (not a leftover); a critter dropped with its map keeps the callback of the animation it was
+in, which nothing runs (only one that runs later counts).

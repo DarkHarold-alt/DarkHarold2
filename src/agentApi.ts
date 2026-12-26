@@ -1895,7 +1895,7 @@ function choose(i: number): Promise<Record<string, unknown>> {
  *  to the target, as the mouse does. This is the same attempt the action recorder replays: the amount box for a
  *  stack (`popup`), then CE skillsPerformStealing. CE has no Take All while stealing (inventory.cc
  *  _setup_inventory), so the agent had no way to steal (AG122). */
-function steal(name: string, plant = false): Promise<Record<string, unknown>> {
+function stealByName(name: string, plant = false): Promise<Record<string, unknown>> {
     const lists = stealLists()
     const control = getReplayControl('stMove')
     if (!lists || !control) {
@@ -1980,17 +1980,12 @@ async function listSaves(): Promise<{ id?: number; name: string; map: string; wh
 function save(name: string, slot = -1): Promise<number> {
     // CE main.cc mainLoop: once the dude is DAM_DEAD the same pass sets up the death ending and
     // quits to the death scene, so no save exists of a dead dude. A save during the death
-    // animation (combat already over) loaded a dead Ada (AG144)
+    // animation (combat already over) loaded a dead Ada (AG144, AG119)
     if (globalState.player?.dead) {
         return Promise.reject(new Error('cannot save: the player is dead (CE death scene)'))
     }
     if (globalState.inCombat) {
         return Promise.reject(new Error('cannot save in combat (CE)'))
-    }
-    // CE main.cc mainLoop: the dude's death ends the game (showDeath, back to the main menu) — there is
-    // no save after it. The agent saved during the death scene, and the save loaded a dead player (AG119).
-    if (globalState.player?.dead) {
-        return Promise.reject(new Error('cannot save: the player is dead (CE)'))
     }
     // CE worldmap.cc wmWorldMapFunc's input loop has no save key: a save from the world map
     // loaded on the last local map, with the party far away on the world map (AG98)
@@ -2457,10 +2452,10 @@ export function installAgentApi(): void {
         skipMovies: (on = true) => setGameMovieSkipAll(on),
         lootAll: () => clickId('lootBoxTakeAllButton'),
         lootDone: () => clickId('lootBoxDoneButton'),
-        // steal(slot) from run 4 (AG148) and steal(name[, plant]) from run 3 (AG122) share the name
-        steal: (what: number | string, plant = false) =>
-            typeof what === 'number' ? lootDrag(what) : steal(what, plant),
-        plant: (slot: number) => lootDrag(slot, true),
+        // a slot (observe().loot order) drags like the mouse (AG148); a name goes through the replay path (AG122)
+        steal: (item: number | string, plant = false) =>
+            typeof item === 'number' ? lootDrag(item, plant) : stealByName(item, plant),
+        plant: (item: number | string) => (typeof item === 'number' ? lootDrag(item, true) : stealByName(item, true)),
         lootTake: (slot: number) => lootDrag(slot),
         pickPerk: (name: string) => pickPerk(name),
         clickId,

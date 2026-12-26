@@ -184,6 +184,7 @@ locally, so before a release (or a merge that touches scripting, combat, maps or
 4. `npm run checks` — every CE comparison script in one run; a failure lists its last lines. It includes
    `importcheck` (the browser import's TypeScript converters against the Python pipeline's output; needs the
    install's `.dat` files as well as the extracted data, wiki/browser_import_plan.md).
+   `npm run statecheck` (leftover state after combat ends, death, loads, map changes, drags; wiki/autocrawler.md §69).
 5. After a decompiler change: `decompile_scripts` must print no `script fix not applied` WARNING that the install's
    `.int` does not explain (wiki/lua_scripts.md "Script fixes").
 6. `[dh2] profile=ce` once: the game as CE plays it (src/uiOptions/ceProfile.ts).
