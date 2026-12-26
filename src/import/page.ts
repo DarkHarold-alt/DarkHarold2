@@ -157,6 +157,7 @@ function start(): void {
         archives: used.archives,
         loose: used.loose,
         audio: $<HTMLInputElement>('audio').checked,
+        speech: $<HTMLInputElement>('speech').checked,
         movies: $<HTMLInputElement>('movies').checked,
         maps: maps ? maps.split(/[\s,]+/) : undefined,
     }

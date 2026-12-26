@@ -3,8 +3,9 @@
 // project layout the Python pipeline writes (art/, proto/, maps/, lut/lst/, data/,
 // audio/), so the engine loads it unchanged through the service worker (swServe.ts).
 //
-// export_movies keeps the .mve files as they are: mvePlayer.ts plays them.
-// Not here, as in the plan: crit_table (CE's tables are compiled in), export_speech, decompile_scripts (the VM backend runs the
+// export_movies and export_speech keep the .mve and .acm files as they are: mvePlayer.ts and
+// speechAudio.ts decode them.
+// Not here, as in the plan: crit_table (CE's tables are compiled in), decompile_scripts (the VM backend runs the
 // .int files; main.ts falls back to it when data/scripts/obj_dude.lua is missing),
 // build_mods, write_config (fallout2.cfg missing = CE defaults), compile_ts.
 //
@@ -57,9 +58,10 @@ export function isFo1Game(game: ImportGame): boolean {
 export interface ImportOptions {
     /** the game (default dh2): its stages and formats, as setup.py --game */
     game?: ImportGame
-    /** stages to run (default: every required one, plus export_audio / export_movies when set) */
+    /** stages to run (default: every required one, plus export_audio / export_speech / export_movies when set) */
     stages?: string[]
     audio?: boolean
+    speech?: boolean
     movies?: boolean
     /** only these maps (the prototype's one-map import); default all */
     maps?: string[]
@@ -103,7 +105,7 @@ export const REQUIRED_STAGES = [
     'convert_endgame',
     'export_maps',
 ]
-export const OPTIONAL_STAGES = ['export_audio', 'export_movies']
+export const OPTIONAL_STAGES = ['export_audio', 'export_speech', 'export_movies']
 
 /** The required stages one game runs: setup.py's dh1_skips (make_cutouts, convert_endgame) for the
  *  Fallout 1 games, and no world map for the demo (stitch_worldmap: "it has no world map"). */
@@ -171,6 +173,7 @@ export async function runImport(src: SourceFS, out: Sink, opts: ImportOptions = 
     const stages = opts.stages ?? [
         ...requiredStages(game),
         ...(opts.audio ? ['export_audio'] : []),
+        ...(opts.speech ? ['export_speech'] : []),
         ...(opts.movies ? ['export_movies'] : []),
     ]
     const reports: StageReport[] = []
@@ -250,6 +253,15 @@ export async function runImport(src: SourceFS, out: Sink, opts: ImportOptions = 
             case 'export_audio': {
                 const r = await convertAudio(src, sink, { progress })
                 note = `${r.files} sounds`
+                break
+            }
+            case 'export_speech': {
+                const paths = src.list(/^sound\/speech\/[^/]+\/[^/]+\.acm$/)
+                for (let i = 0; i < paths.length; i++) {
+                    progress(i, paths.length, paths[i])
+                    await sink.write(`data/${paths[i]}`, await src.read(paths[i]))
+                }
+                note = `${paths.length} lines`
                 break
             }
             case 'export_movies': {

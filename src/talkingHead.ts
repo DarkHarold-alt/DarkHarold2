@@ -21,17 +21,16 @@ limitations under the License.
 //   lips.cc         lipsLoad (v2 .lip format), lipsStart, lipsTicker
 //   art.cc          head FID → file name (_head1/_head2), artGetFidgetCount, fps default 10
 // Art comes from tools/exportImagesPar.py (heads, backgrnd); speech audio from
-// tools/convertSpeech.py (audio/speech/<head>/<name>.mp3); .lip files are read from
+// tools/convertSpeech.py (audio/speech/<head>/<name>.mp3) or a browser import (speechAudio.ts); .lip files are read from
 // data/sound/speech/<head>/.
 
-import { AUDIO_ASSET_QUERY } from './audio.js'
 import { services } from './state/services.js'
 import { assets } from './state/assets.js'
 import { getCurrentMapInfo, getLstJson } from './data.js'
 import { lazyLoadImage } from './images.js'
 import { dbg } from './logger.js'
 import { getFileBinarySync, getRandomInt, prefetchAssets } from './util.js'
-import { assetUrl } from './modAssets.js'
+import { speechUrl } from './speechAudio.js'
 import { Config } from './config.js'
 
 // CE art.h HeadAnimation
@@ -333,9 +332,9 @@ const lipsFile = (audioName: string) => `data/sound/speech/${headName}/${audioNa
 /** Bumped by every startLips / endLips: a start whose .lip arrives after a newer one is dropped. */
 let lipsToken = 0
 
-function loadLips(audioName: string): Lips | null {
+function loadLips(audioName: string, url: string): Lips | null {
     const base = audioName.split('.')[0].toLowerCase()
-    const audio = new Audio(assetUrl(`audio/speech/${headName}/${base}.mp3${AUDIO_ASSET_QUERY}`))
+    const audio = new Audio(url)
     const noLips = (): Lips => ({ phonemes: [0], markers: [], totalBytes: 0, audio })
     let dv: DataView
     try {
@@ -387,15 +386,16 @@ export function startLips(audioName: string | null): void {
     // the .lip asynchronously first (the speech itself loads asynchronously too): under the browser
     // import a synchronous request would miss the service worker (wiki/browser_import_plan.md)
     const token = ++lipsToken
-    void prefetchAssets([lipsFile(audioName)]).then(() => {
+    const speech = speechUrl(`${headName}/${audioName.split('.')[0].toLowerCase()}`)
+    void Promise.all([speech, prefetchAssets([lipsFile(audioName)])]).then(([url]) => {
         if (token === lipsToken && isTalkingHeadActive()) {
-            playLips(audioName)
+            playLips(audioName, url)
         }
     })
 }
 
-function playLips(audioName: string): void {
-    const l = loadLips(audioName)
+function playLips(audioName: string, url: string): void {
+    const l = loadLips(audioName, url)
     if (!l) {
         return
     }

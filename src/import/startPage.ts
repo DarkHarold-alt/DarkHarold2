@@ -15,6 +15,15 @@ async function onServer(game: ImportGame): Promise<boolean> {
     }
 }
 
+/** What an import made by an older version, or without that box ticked, leaves out. */
+function missingParts(stages: string[]): string {
+    const parts = [
+        ...(stages.includes('export_movies') ? [] : ['movies']),
+        ...(stages.includes('export_speech') ? [] : ['voices']),
+    ]
+    return parts.length ? `. No ${parts.join(' and no ')}: import again to get them.` : ''
+}
+
 async function showGame(game: ImportGame): Promise<void> {
     const card = document.querySelector<HTMLElement>(`[data-game="${game}"]`)!
     const manifest = await readManifest(game)
@@ -22,7 +31,7 @@ async function showGame(game: ImportGame): Promise<void> {
     card.classList.toggle('ready', ready)
     card.querySelector('.state')!.textContent = manifest
         ? `Imported ${new Date(manifest.date).toLocaleDateString()}, ${(manifest.bytes / 1e6).toFixed(0)} MB` +
-          (manifest.stages.some((s) => s.name === 'export_movies') ? '' : '. No movies: import again to get them.')
+          missingParts(manifest.stages.map((s) => s.name))
         : ready
           ? 'Game files found on this server'
           : 'Not imported yet'

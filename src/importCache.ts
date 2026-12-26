@@ -12,6 +12,13 @@ import { dbg } from './logger.js'
 
 const FOLDERS = ['data/scripts', 'data/text', 'data/data', 'data/premade', 'data/maps', 'lut/lst']
 
+let fromImport = false
+
+/** The game's files come from a browser import (known once preloadImport has started reading it). */
+export function runsFromImport(): boolean {
+    return fromImport
+}
+
 type Entries = { entries(): AsyncIterable<[string, FileSystemHandle]> }
 
 async function readFolder(dir: FileSystemDirectoryHandle, path: string, into: Map<string, Uint8Array>): Promise<void> {
@@ -35,6 +42,7 @@ export async function preloadImport(): Promise<void> {
     if (!navigator.serviceWorker?.controller || !(await readManifest(game()))) {
         return // the pipeline's files: synchronous requests work
     }
+    fromImport = true
     const started = performance.now()
     const root = await importRoot(game(), false)
     let count = 0

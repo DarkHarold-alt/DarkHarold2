@@ -239,6 +239,7 @@ All UI files render to DOM elements over the WebGL canvas.
 | `src/radiation.ts` | `critterAdjustRadiation`, midnight `checkRads`, `processRads` and radiation timed events (`critter.cc`) |
 | `src/rest.ts` | Pip-Boy rest: `pipboyRestSteps` (CE `pipboy.cc pipboyRest`, the frame loop firing the queue up to its head + 1 per frame), the rest options with `_ClacTime`, `_Check4Health` / `_AddHealth`; driven by `uiPipBoy/shell.ts` and `src/restcheck.ts` |
 | `src/random.ts` | Park-Miller RNG with MSVC rand seeding and chi-square check; `randomBetween` (`random.cc`) |
+| `src/speechAudio.ts` | Where a talking head's or the narrator's line plays from: the pipeline's MP3, or the browser import's `.acm` decoded to WAV | `game_sound.cc speechLoad` |
 | `src/mve.ts`, `src/mvePlayer.ts` | Interplay MVE decoder (picture, palette, sound) and its canvas player, for the browser import's original movies | `movie_lib.cc` |
 | `src/gameMovie.ts` | `gameMoviePlay` for the movies: WebM (pipeline) or MVE (browser import) (subtitles from `.sve`, fades from `.cfg`, seen-movie set) (`game_movie.cc`) |
 | `src/talkingHead.ts` | Talking heads: fidgets, reactions, lip-synced speech from `.lip` files (`game_dialog.cc`, `lips.cc`) |

@@ -36,7 +36,7 @@ browser's private storage (OPFS) and the engine loads it as before.
 | `convert_gam` | **yes** | `data/gvars.json`, `data/maps/*.mvars.json`. |
 | `export_audio` | optional | Sound effects + music as WAV. The game runs silent without it. |
 | `export_movies` | optional | **Done 2026-12-26** without ffmpeg: the import keeps the `.mve` files (about 210 MB for Fallout 2) and `src/mvePlayer.ts` plays them with `src/mve.ts`, a port of CE `movie_lib.cc`. |
-| `export_speech` | optional | Talking-head speech ACM → MP3 needs ffmpeg; heads still talk with subtitles. |
+| `export_speech` | optional | **Done 2026-12-26** without ffmpeg: the import keeps the `.acm` files (92 MB for Fallout 2, 110 MB for Fallout 1; as WAV about 400 MB) and `src/speechAudio.ts` decodes a line when it is spoken (2 ms on average, 30 ms the longest). |
 | `decompile_scripts` | optional | The VM backend runs the `.int` files; `main.ts` already falls back to it when `data/scripts/obj_dude.lua` is missing (verified in the prototype: "no decompiled scripts … running the .int scripts"). |
 | `write_config` | no | Without `fallout2.cfg` the engine uses CE defaults (`loadFallout2Cfg`); options persist in localStorage. |
 | `build_mods` | optional | The Unofficial Patch etc.: a second import of the mod `.dat` into `mods/<name>/` — later. |
@@ -133,7 +133,7 @@ the end) — expected ~25–30 s with 4 workers.
 | Import time with sound | +7–8 min | **+5 s** |
 | Peak memory | ~750 MB per worker (DATs in MEMFS) | DATs read in place with `Blob.slice`; per file only its bytes (largest sheet ~50 MB) |
 | Extra download | ~10 MB Brotli (17.8 MB raw), every first visit | **0** (the ~170 kB source compiles into `js/import/`, loaded only by `import.html`) |
-| Movies / speech | no (subprocess / ffmpeg) | movies: the MVE decoder (2026-12-26); speech not yet |
+| Movies / speech | no (subprocess / ffmpeg) | the original files, decoded while playing (2026-12-26) |
 | Lua scripts | int2lua runs (1.0–1.5×) | **not ported**: VM backend (`.int`) instead |
 | Maintenance | **one** code base: a pipeline fix lands in both | two implementations of the same converters; drift risk |
 | Correctness risk | none beyond Pyodide quirks | every port checked value / pixel / byte-equal against Python on the full vanilla data |
@@ -408,7 +408,7 @@ not new with the import, but not checked here.
 | Mods (`build_mods`: a mod `.dat` → `mods/<name>/` + manifest) | 1 day |
 | DH1 / `dh1demo` output layout and profile switch on the import page | **done** 2026-12-20 (§4 "Fallout 1 and the 1997 demo"; both checked end to end) |
 | Movies: an MVE decoder port | **done** 2026-12-26 (`src/mve.ts`) |
-| Speech (ACM → MP3/WAV) | open (optional; speech as WAV is easy: `audio.ts` already decodes ACM) |
+| Speech | **done** 2026-12-26 (`src/speechAudio.ts`) |
 | Lua: int2lua under Pyodide on demand, or a TS port | 1 day (Pyodide) / 5+ days (port) |
 
 The `src/import/` modules import no game or DOM code (they run in a worker and in Node), so

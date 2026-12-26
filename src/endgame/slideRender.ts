@@ -5,7 +5,7 @@ import { services } from '../state/services.js'
 import { getFileText } from '../util.js'
 import { dbgWarn } from '../logger.js'
 import { assetUrl } from '../modAssets.js'
-import { AUDIO_ASSET_QUERY } from '../audio.js'
+import { speechUrl } from '../speechAudio.js'
 import { Config } from '../config.js'
 import { font3, font4 } from '../uiFont.js'
 
@@ -74,12 +74,12 @@ function narratorFailed(audio: HTMLAudioElement): void {
     audio.dispatchEvent(new Event(NARRATOR_FAILED))
 }
 
-function playNarratorAudio(baseName: string): HTMLAudioElement | null {
+async function playNarratorAudio(baseName: string): Promise<HTMLAudioElement | null> {
     if (!baseName) {
         return null
     }
     const ae = services.audioEngine as { speechVolume?: number; masterVolume?: number } | undefined
-    const audio = new Audio(assetUrl(`audio/speech/narrator/${baseName.toLowerCase()}.mp3${AUDIO_ASSET_QUERY}`))
+    const audio = new Audio(await speechUrl(`narrator/${baseName.toLowerCase()}`))
     audio.volume = Math.max(0, Math.min(1, (ae?.speechVolume ?? 1) * (ae?.masterVolume ?? 1)))
     audio.play().catch((e) => {
         dbgWarn('endgame', `narrator ${baseName}: ${String(e)}`)
@@ -343,7 +343,7 @@ export async function showDeathScreen(voiceBaseName: string, overlay: HTMLDivEle
             overlay.appendChild(block)
         }
     }
-    const audio = playNarratorAudio(voiceBaseName)
+    const audio = await playNarratorAudio(voiceBaseName)
     await fadeIn(canvas, 500)
     // CE: until any input, the end of the speech, or 3 s without speech
     await new Promise<void>((resolve) => {
@@ -382,7 +382,7 @@ export async function showStaticSlide(
     const subDiv = createSubtitleDiv(overlay)
 
     // CE: narrator loaded before fade-in
-    const audio = playNarratorAudio(voiceBaseName)
+    const audio = await playNarratorAudio(voiceBaseName)
     const speechMs = audio ? await waitAudioDurationMs(audio) : 0
     const fallbackMs = 3000 // CE: delay = 3000 if no speech and no subtitles
 
@@ -454,7 +454,7 @@ export async function showPanningSlide(
 
     // CE endgameEndingVoiceOverInit loads the speech now; endgameEndingVoiceOverReset starts
     // it (and the subtitles) a quarter of the way in.
-    const audio = playNarratorAudio(voiceBaseName)
+    const audio = await playNarratorAudio(voiceBaseName)
     if (audio) {
         audio.pause()
     }

@@ -232,3 +232,16 @@ test('the Play link opens the imported game', () => {
     assert.equal(playUrl('dh1'), 'play.html#game=dh1')
     assert.equal(playUrl('dh1demo'), 'play.html#game=dh1demo')
 })
+
+test('export_speech: every head and the narrator keep their .acm files under data/', async () => {
+    const src = new SourceFS()
+    for (const name of ['elder/eld1.acm', 'narrator/nar_1.acm', 'elder/eld1.txt']) {
+        src.set(`sound/speech/${name}`, async () => new TextEncoder().encode(name), 4)
+    }
+    const sink = new MemorySink()
+    await runImport(src, sink, { stages: ['export_speech'] })
+    assert.deepEqual([...sink.files.keys()].sort(), [
+        'data/sound/speech/elder/eld1.acm',
+        'data/sound/speech/narrator/nar_1.acm',
+    ])
+})
