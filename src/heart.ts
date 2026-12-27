@@ -237,6 +237,14 @@ class Heart {
         document
             .getElementById('bar')
             ?.addEventListener('mousemove', heart.canvas.onmousemove as (e: MouseEvent) => void)
+        // A window closing over a resting mouse fires mouseenter but no mousemove, and init.ts turns
+        // edge scrolling on with it: take the position there too, or the map scrolls by the place the
+        // mouse had before the window opened (known_bugs CA398; CE mouseGetPosition is always current)
+        const entered = (e: MouseEvent): void => {
+            heart.mouse._pos = { x: e.pageX - heart._canvasOffset.x, y: e.pageY - heart._canvasOffset.y }
+        }
+        heart.canvas.addEventListener('mouseenter', entered)
+        document.getElementById('bar')?.addEventListener('mouseenter', entered)
 
         /* keypressed and keyreleased are aliases to
 			 keydown and keyup, respectively. */
