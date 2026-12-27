@@ -140,7 +140,8 @@ AI distance cap, combat XP when combat ends by elevation change, weapon FID afte
 
 1. ~~Add the `engine_fixes` key~~ — done 2026-12-15 (`src/engineFixes.ts`, `Config.engine.engineFixes`).
 2. Settle 2.3 (read CE + DH2 for each), move rows to 2.1 or drop them.
-3. ~~Implement 2.1~~ — done (EF1, EF2). Next: play-test with `engine_fixes=sfall` (UPU install), and
+3. ~~Implement 2.1~~ — done (EF1, EF2), each fix checked off and on by `npm run sfallcheck`
+   (wiki/autocrawler.md §70, 2026-12-27). Next: play-test with `engine_fixes=sfall` (UPU install), and
    the two CE gaps found on the way (EF4) — fixed 2026-12-15.
 4. RP's restored content: a `setup.py --game` profile once an RP install is at hand (pipeline change,
    needs approval).

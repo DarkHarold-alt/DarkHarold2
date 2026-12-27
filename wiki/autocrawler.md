@@ -1884,3 +1884,14 @@ with the dude's kill, not with an AI attacker's callback after `_combat_over`.
 <!-- audited: 2026-12-14 --> Flagged and ruled out: scenery fire pits keep their looping animation's
 callback (not a leftover); a critter dropped with its map keeps the callback of the animation it was
 in, which nothing runs (only one that runs later counts).
+
+## 70. The sfall engine fixes, off and on (`npm run sfallcheck`, 2026-12-27)
+
+`tools/sfallcheck.mjs` boots the temple and runs one small set-up per fix of `[dh2] engine_fixes=sfall`
+(`wiki/rp_fixes.md` 2.1), once with the switch at `ce` and once at `sfall`, and compares both results with
+the expected ones: CE's behaviour, and what sfall's `BugFixes.cpp` makes of it. The set-ups call the game's
+own functions (the opcode methods, `Combat.attack` with a given result, `useDrug`, the barter window's offer,
+`setupDeathEnding`, `loadMapByID`, ...) on critters and items made for the case; they are not play-throughs.
+`--only <part of a name>` runs a selection, `--verbose` lists the passing cases too. `dialogue_reaction`'s
+mapping is in the unit test (`test/engineFixes.test.mjs`). Not covered: Fallout 1 and installs with
+the Unofficial Patch or the Restoration Project.
