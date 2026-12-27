@@ -11,6 +11,7 @@ import { getGlobalVar } from '../globalVars.js'
 import { world } from '../state/world.js'
 import { getFileJSON, getRandomInt } from '../util.js'
 import { dbg, dbgWarn } from '../logger.js'
+import { engineFixes } from '../engineFixes.js'
 
 // CE: endgame.h EndgameDeathEnding struct
 export interface EndgameDeathEnding {
@@ -115,9 +116,16 @@ export function setupDeathEnding(reason: number): void {
     const chance = getRandomInt(0, total)
     let accum = 0
     let selectedIdx = 0
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp, the death-ending patch at 0x440C8E, wiki/rp_fixes.md
+    // 2.1): the index counts every entry, disabled ones too, so it names the entry the roll landed on;
+    // CE counts only the enabled ones and so picks a wrong entry when a disabled one comes before it
+    const countAll = engineFixes()
     for (let i = 0; i < entries.length; i++) {
         const e = entries[i]
         if (!e.enabled) {
+            if (countAll) {
+                selectedIdx++
+            }
             continue
         }
         accum += e.percentage

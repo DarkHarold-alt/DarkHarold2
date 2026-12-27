@@ -30,6 +30,7 @@ import { setWorldmapEntryPending } from '../map/worldmapEntry.js'
 import { showConfirm } from '../uiDialog.js'
 import { clamp, getFileBinarySync, getFileText, getMessage } from '../util.js'
 import { Config } from '../config.js'
+import { engineFixes } from '../engineFixes.js'
 import { dbg } from '../logger.js'
 import { prefetchMap } from '../map/prefetch.js'
 import { Worldmap as WorldmapData, WorldmapPlayer } from './types.js'
@@ -539,7 +540,14 @@ export function markSubTileRadiusVisited(px: number, py: number, radiusOverride?
         for (let x = sx - 1; x >= tileLeft - 1 && x >= 0; x--) {
             markSquare(x, sy, WORLDMAP_DISCOVERED)
         }
-        if (tileLeft > 0) {
+        if (engineFixes()) {
+            // [dh2] engine_fixes=sfall (sfall BugFixes.cpp wmSubTileMarkRadiusVisited_hack,
+            // wiki/rp_fixes.md 2.1): "fill_w" visits the row in every tile to the left edge,
+            // not only in the one tile next to this one
+            for (let x = tileLeft - 1; x >= 0; x--) {
+                markSquare(x, sy, WORLDMAP_DISCOVERED)
+            }
+        } else if (tileLeft > 0) {
             for (let x = tileLeft - 7; x < tileLeft; x++) {
                 markSquare(x, sy, WORLDMAP_DISCOVERED)
             }
@@ -707,6 +715,10 @@ export function setAreaVisitedState(areaId: number, state: number): void {
         return
     }
     const old = area.visitedState ?? 0
+    if (engineFixes()) {
+        setAreaVisitedStateSfall(area, state, old)
+        return
+    }
     // CE worldmap.cc wmAreaMarkVisitedState: a known area clears the fog around itself;
     // state 1 makes its own subtile known
     const pos = area.worldPosition
@@ -717,6 +729,39 @@ export function setAreaVisitedState(areaId: number, state: number): void {
     if (state === 1 && pos && worldmap) {
         markSquare(Math.floor(pos.x / SQUARE_SIZE), Math.floor(pos.y / SQUARE_SIZE), WORLDMAP_SEEN, true)
     } else if (state === 2 && old === 0) {
+        area.visitedState = 1
+    }
+    refreshAreaMarkers()
+}
+
+// [dh2] engine_fixes=sfall (sfall BugFixes.cpp wmAreaMarkVisitedState_hack, wiki/rp_fixes.md 2.1):
+// CE's wmAreaMarkVisitedState with three changes — the fog is cleared around the circle's
+// corrected spot (a small circle's city.txt position moved 15 px up-left, a medium one's 10 px,
+// not below 0: where the circle is drawn), state 1 (mark_area_known) clears radius 1 whatever
+// the Scout perk (state 2 keeps Scout's radius), and state 1 makes the area's subtile known only
+// if it was unknown, so a visited subtile is not darkened again.
+function setAreaVisitedStateSfall(area: Area, state: number, old: number): void {
+    area.visitedState = state
+    const pos = area.worldPosition
+    if (state !== 0 && pos) {
+        const shift = area.size === 'small' ? 15 : area.size === 'medium' ? 10 : 0
+        const x = Math.max(0, pos.x - shift)
+        const y = Math.max(0, pos.y - shift)
+        // the subtile's state before the radius below is marked; unknown becomes known
+        const subtileState = subTileVisitedState(x, y) || 1
+        if (area.state === true) {
+            if (state === 2) {
+                markSubTileRadiusVisited(x, y)
+            } else {
+                markSubTileRadiusVisited(x, y, 1)
+            }
+        }
+        if (state === 1 && worldmap) {
+            const sq = subtileState === 2 ? WORLDMAP_DISCOVERED : WORLDMAP_SEEN
+            markSquare(Math.floor(x / SQUARE_SIZE), Math.floor(y / SQUARE_SIZE), sq, true)
+        }
+    }
+    if (state === 2 && old === 0) {
         area.visitedState = 1
     }
     refreshAreaMarkers()
@@ -1284,18 +1329,31 @@ export function withinArea(position: Point) {
     // position (window space: position + WM_VIEW_X/Y against city.txt world_pos)
     const vx = position.x + WM_VIEW_X
     const vy = position.y + WM_VIEW_Y
-    for (const areaNum in world.mapAreas) {
-        const area = world.mapAreas[areaNum]
-        if (area.state !== true) {
-            continue
-        }
+    const holds = (area: Area): boolean => {
         const s = AREA_CIRCLE_SIZE[area.size] ?? 0
-        if (
+        return (
             vx >= area.worldPosition.x &&
             vy >= area.worldPosition.y &&
             vx <= area.worldPosition.x + s &&
             vy <= area.worldPosition.y + s
-        ) {
+        )
+    }
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp wmMatchWorldPosToArea_hack0 / _hack1,
+    // wiki/rp_fixes.md 2.1): the known "Car Outta Gas" area is tested before every other area
+    // and skipped in the loop, so a car left inside a town circle can still be reached
+    const fix = engineFixes()
+    if (fix) {
+        const car = world.mapAreas?.[CITY_CAR_OUT_OF_GAS]
+        if (car && car.state === true && holds(car)) {
+            return car
+        }
+    }
+    for (const areaNum in world.mapAreas) {
+        const area = world.mapAreas[areaNum]
+        if (area.state !== true || (fix && area.id === CITY_CAR_OUT_OF_GAS)) {
+            continue
+        }
+        if (holds(area)) {
             return area
         }
     }

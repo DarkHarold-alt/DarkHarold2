@@ -38,6 +38,8 @@ import { UIMode } from './uiMode.js'
 import { $id, clearEl, makeEl } from './uiDom.js'
 import { elevatorSpatialFor } from './elevatorUse.js'
 import { Config } from './config.js'
+import { engineFixes } from './engineFixes.js'
+import { DAM_DEAD, DAM_KNOCKED_DOWN, DAM_KNOCKED_OUT, DAM_LOSE_TURN } from './combat/results.js'
 import { recordAction } from './actionLog.js'
 import { approachToTalk } from './talkApproach.js'
 import { pathfinderFindPath } from './map/pathfinder.js'
@@ -336,6 +338,20 @@ function objActionCanTalkTo(c: Critter): boolean {
     return !c.dead && !c.isKnockedDown && ((c.injuryFlags ?? 0) & 0x01) === 0 // DAM_KNOCKED_OUT
 }
 
+// CE critter.cc critterIsActive, as actionCheckPush uses it: not knocked out, dead or losing its
+// turn — a knocked-down critter can be pushed (known_bugs EF4; DH2 used the talk test, which
+// refuses it). [dh2] engine_fixes=sfall (sfall BugFixes.cpp TargetIsActiveForPush, wiki/rp_fixes.md
+// 2.1): not a knocked-down one in combat either.
+function critterIsActiveForPush(c: Critter): boolean {
+    if (c.dead || ((c.injuryFlags ?? 0) & (DAM_KNOCKED_OUT | DAM_DEAD | DAM_LOSE_TURN)) !== 0) {
+        return false
+    }
+    if (engineFixes() && world.inCombat && ((c.injuryFlags ?? 0) & DAM_KNOCKED_DOWN) !== 0) {
+        return false
+    }
+    return true
+}
+
 // CE actions.cc _action_loot_container: walk (run from 5 hexes) to it, then loot.
 function uiLootWalk(target: Obj): void {
     const player = world.player as Critter
@@ -349,7 +365,7 @@ function uiLootWalk(target: Obj): void {
 // script has push_p_proc; in combat not an ally the pusher hit, nor one whose attacker
 // is on the pusher's team.
 function actionCheckPush(pusher: Critter, target: Critter): boolean {
-    if (pusher === target || !objActionCanTalkTo(target)) {
+    if (pusher === target || !critterIsActiveForPush(target)) {
         return false
     }
     // _action_can_talk_to: a path that sight-blocking scenery / walls don't cut, then ≤ 12 hexes

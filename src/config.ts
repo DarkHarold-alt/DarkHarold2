@@ -249,6 +249,11 @@ export const Config = {
         // recording's seed before every action (CE seeds once, random.cc randomInit). 0 — CE: no
         // recording, one seed (startRecording() still records on demand).
         recordActions: true,
+        // [dh2] engine_fixes: 'ce' (default) — CE's behaviour; 'sfall' — the engine bug fixes sfall
+        // makes and CE does not (sfall Modules/BugFixes.cpp BugFixes::init; the list and each fix:
+        // wiki/rp_fixes.md 2.1). Mods such as UPU / RP are written against them. Test with
+        // engineFixes() (src/engineFixes.ts), never this field.
+        engineFixes: 'ce' as 'ce' | 'sfall',
         // fallout2.cfg [system] interrupt_walk (CE default 1): 0 — a move click while the dude
         // is still walking is ignored (CE _check_move only clears the walk when it is on)
         interruptWalk: true,

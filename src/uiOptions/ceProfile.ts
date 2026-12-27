@@ -3,7 +3,7 @@
 // `profile=ce` plus `mouse_wheel=zoom` is CE with DH2's zoom. profile=dh2 (or none) changes nothing.
 // A DH2 addition; the values are the ones each switch's comment in fallout2Cfg.ts / tools/fallout2Cfg.py
 // names as CE's. Left out on purpose: switches that are already CE by default (light_shading,
-// scroll_bounds, sight_through, walk_model, damage_formula, encounter_rate, ...), the script backend
+// scroll_bounds, sight_through, walk_model, damage_formula, engine_fixes, encounter_rate, ...), the script backend
 // (Lua and the VM run the same scripts, luadiff), scroll_limit (a DH2 camera fix, RD19), the browser's
 // own pixel_font / fullscreen_exit_button, and the debug aids. Kept free of game imports
 // (test/ceProfile.test.mjs).

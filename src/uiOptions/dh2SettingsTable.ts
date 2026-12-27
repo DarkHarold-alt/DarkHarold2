@@ -387,6 +387,19 @@ export const DH2_SETTINGS: readonly Dh2Setting[] = [
         get: () => flag(Config.scripting.scriptFixes),
     },
     {
+        key: 'engine_fixes',
+        group: 'Gameplay',
+        label: 'sfall engine fixes',
+        help: 'Fixes for bugs of the original engine, from sfall. The Unofficial Patch and the Restoration Project expect them.',
+        dh2: 'ce',
+        ce: 'ce',
+        choices: [
+            ['ce', 'Off'],
+            ['sfall', 'On'],
+        ],
+        get: () => Config.engine.engineFixes,
+    },
+    {
         key: 'damage_formula',
         group: 'Gameplay',
         label: 'Damage formula',

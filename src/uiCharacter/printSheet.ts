@@ -25,6 +25,7 @@ import { killCounts } from '../critter.js'
 import { perkNameById, PERK_COUNT } from '../perks/cePerks.js'
 import { getPerkRank } from '../perks.js'
 import { karmaFolder } from './folders.js'
+import { engineFixes } from '../engineFixes.js'
 
 const msg = (id: number) => getMessage('editor', id) ?? ''
 const spaces = (n: number) => ' '.repeat(Math.max(0, n))
@@ -66,9 +67,11 @@ export function characterSheetText(dude: any = world.player): string {
     out.push('')
     out.push('')
 
-    // (CE prints ST instead of Sequence on the first line — its FIXME — kept)
+    // (CE prints ST instead of Sequence on the first line — its FIXME — kept.) [dh2] engine_fixes=sfall
+    // (sfall BugFixes.cpp Save_as_ASCII_hack, wiki/rp_fixes.md 2.1): that value is the Sequence stat
+    const seq = engineFixes() ? stat('Sequence') : stat('STR')
     out.push(
-        `${msg(624)} ${pad(stat('STR'), 2)} ${msg(625)} ${pad(stat('HP'), 3)}/${pad(stat('Max HP'), 3)} ${msg(626)} ${pad(stat('STR'), 2)}`,
+        `${msg(624)} ${pad(stat('STR'), 2)} ${msg(625)} ${pad(stat('HP'), 3)}/${pad(stat('Max HP'), 3)} ${msg(626)} ${pad(seq, 2)}`,
     )
     out.push(
         `${msg(627)} ${pad(stat('PER'), 2)} ${msg(628)} ${pad(ac(), 3)} ${msg(629)} ${pad(stat('Healing Rate'), 2)}`,

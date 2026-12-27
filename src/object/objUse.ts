@@ -23,6 +23,7 @@ import { Point, hexDirectionTo, hexDistance, hexNeighbors } from '../geometry.js
 import * as Scripting from '../scripting.js'
 import { computeExplosionDamage, explosionRingCritters, scriptsExplodeScenery } from '../combat/explosion.js'
 import { dbg, dbgWarn } from '../logger.js'
+import { engineFixes } from '../engineFixes.js'
 import { drawHP } from '../hudRefresh.js'
 import { fromTileNum, toTileNum } from '../tile.js'
 import { portalUse } from '../mapTransition.js'
@@ -598,8 +599,18 @@ export const objUseMethods = {
                     return
                 } // script handled it
             }
-            if (!source.canCarry(this, this.amount ?? 1)) {
-                uiLog(getProtoMsg(905) ?? 'You cannot pick that up. You are at your maximum weight capacity.')
+            // [dh2] engine_fixes=sfall (sfall BugFixes.cpp obj_pickup_hook / obj_pickup_hook_message,
+            // wiki/rp_fixes.md 2.1): an NPC in combat takes the item whatever it weighs (CE: it fails and
+            // tries again, a pickup loop), and an NPC that can't is named in the message (CE: proto.msg
+            // 905, the player's line).
+            const sfall = engineFixes()
+            const forced = sfall && !source.isPlayer && world.inCombat
+            if (!forced && !source.canCarry(this, this.amount ?? 1)) {
+                if (sfall && !source.isPlayer) {
+                    uiLog(`${source.getName()} cannot pick up the item.`) // sfall NPCPickupFail default (English only)
+                } else {
+                    uiLog(getProtoMsg(905) ?? 'You cannot pick that up. You are at your maximum weight capacity.')
+                }
                 return
             }
             source.addInventoryItem(this, this.amount)

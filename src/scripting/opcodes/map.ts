@@ -10,7 +10,10 @@ import * as Worldmap from '../../worldmap.js'
 import { arrayRemove } from '../../util.js'
 import { centerCamera } from '../../renderer.js'
 import { fromTileNum, toTileNum } from '../../tile.js'
-import { getCenterTile } from '../../render/camera.js'
+import { getCenterTile, getWorldViewHeight, getWorldViewWidth } from '../../render/camera.js'
+import { hexToScreen } from '../../geometry.js'
+import { view } from '../../state/view.js'
+import { engineFixes, hexBoxOnScreen } from '../../engineFixes.js'
 import { world } from '../../state/world.js'
 import { uiState } from '../../state/uiState.js'
 import { hexDirectionTo, hexDistance, hexInDirection } from '../../geometry.js'
@@ -76,7 +79,16 @@ export const mapOpcodes = {
     },
     // CE interpreter_extra.cc tileIsVisible: near the view's centre tile — the tile-number
     // difference within 5 columns (% 200) or 5 rows (/ 200); CE's own loose test, kept
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp scripts_tile_is_visible_hack, wiki/rp_fixes.md 2.1):
+    // visible when the hex's 32×16 box (tile_coord's top-left, hexScreen.ts) overlaps the screen
+    // (rect_inside_bound against scr_size) — CE's test is a cross spanning the whole map.
     tile_is_visible(this: Script, tile: number) {
+        if (engineFixes()) {
+            const p = fromTileNum(tile)
+            const s = hexToScreen(p.x, p.y)
+            const cam = view.cameraPosition
+            return hexBoxOnScreen(s.x - 16, s.y - 9, cam.x, cam.y, getWorldViewWidth(), getWorldViewHeight()) ? 1 : 0
+        }
         const c = getCenterTile()
         const d = Math.abs(c.y * 200 + c.x - tile)
         return d % 200 < 5 || Math.trunc(d / 200) < 5 ? 1 : 0

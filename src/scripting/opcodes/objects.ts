@@ -3,6 +3,7 @@
 // there; vmBridge.ts and the Lua prelude call them as before (wiki/code_quality.md Q16).
 
 import type { Script } from '../../scripting.js'
+import { engineFixes } from '../../engineFixes.js'
 import { Config } from '../../config.js'
 import { Critter, Obj, createObjectWithPID, setObjectOpen, zsort } from '../../object.js'
 import * as GameTime from '../../gametime.js'
@@ -378,7 +379,9 @@ export const objectsOpcodes = {
             obj.use(self as Critter, true)
             return
         }
-        const user = (this.target_obj || self) as Obj
+        // [dh2] engine_fixes=sfall: the script's own critter uses it, not script->target (sfall
+        // BugFixes.cpp "pickup_obj/drop_obj/use_obj" fix, wiki/rp_fixes.md 2.1; CE: AG61)
+        const user = (engineFixes() ? self : this.target_obj || self) as Obj
         if (user.type !== 'critter') {
             // (CE animationRegisterMoveToObject: no walk art to preload — the sequence fails)
             info('use_obj: target_obj is not a critter — nothing happens (CE)')

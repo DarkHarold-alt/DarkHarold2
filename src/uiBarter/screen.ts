@@ -23,7 +23,7 @@ import { uiState } from '../state/uiState.js'
 import { assets } from '../state/assets.js'
 import { relinkTradedHands, tradeHeldAside } from '../inventoryWield.js'
 import { dbg, dbgWarn } from '../logger.js'
-import { Critter, cloneItem, Obj } from '../object.js'
+import { Critter, cloneItem, Obj, switchItemProto } from '../object.js'
 import * as Scripting from '../scripting.js'
 import { barterQuote } from './quote.js'
 import { aiAttemptWeaponReload } from '../combat/Combat.js'
@@ -45,6 +45,14 @@ import { Config } from '../config.js'
 import { appendItemSlot, $id, clearEl, makeEl } from '../uiDom.js'
 import { setAmountOverrides, uiGetAmount, uiSwapItem } from './swap.js'
 import { getMessage } from '../util.js'
+import { engineFixes } from '../engineFixes.js'
+import {
+    miscItemTurnOff,
+    PROTO_ID_GEIGER_COUNTER_I,
+    PROTO_ID_GEIGER_COUNTER_II,
+    PROTO_ID_STEALTH_BOY_I,
+    PROTO_ID_STEALTH_BOY_II,
+} from '../miscItem.js'
 import { assetUrl } from '../modAssets.js'
 import { frameCell } from '../renderer.js'
 
@@ -355,22 +363,57 @@ export function uiBarterMode(merchant: Critter) {
                 const it = (player as any)[h]
                 return w + (it && it.pid !== undefined ? it.stackWeight(it.amount ?? 1) : 0)
             }, 0)
-        if (tableWeight > player!.getStat('Carry') - carried) {
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp barter_attempt_transaction_hook_weight,
+        // wiki/rp_fixes.md 2.1): an empty or weightless merchant table always fits, so an overloaded
+        // player can still sell; CE compares 0 with a negative capacity and refuses
+        const fixes = engineFixes()
+        if (!(fixes && tableWeight === 0) && tableWeight > player!.getStat('Carry') - carried) {
             uiSetSupplementaryMessage(getMessage('inventry', 31) ?? 'Sorry, you cannot carry that much.')
             return false
         }
-
-        const playerOffered = totalAmount(playerBarterTable)
-        const merchantNeed = barterMinPlayerOffer(merchantBarterTable)
 
         // CE itemIsQueued(offerTable): an offered item with a pending event (a lit flare, an
         // armed explosive, a running Stealth Boy / Geiger counter), or one inside an offered
         // bag, makes the offer bad. (CE then tries miscItemTurnOff only when the *table* is a
         // Geiger counter, which it never is.) The table holds working copies — match by uid.
-        const queued = new Set(
-            Scripting.timeEventList.map((e) => (e.obj as Obj | null)?.uid).filter((u) => u !== undefined),
-        )
+        const queuedItems = (): Map<number, Obj> =>
+            new Map(
+                Scripting.timeEventList
+                    .map((e) => e.obj as Obj | null)
+                    .filter((o): o is Obj => !!o && o.uid !== undefined)
+                    .map((o) => [o.uid, o]),
+            )
+        let queued = queuedItems()
         const isQueued = (o: Obj): boolean => queued.has(o.uid) || (o.inventory ?? []).some(isQueued)
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp barter_attempt_transaction_hack /
+        // item_m_turn_off_hook, wiki/rp_fixes.md 2.1): a switched-on Geiger counter or Stealth Boy
+        // among the offered items (bags included) is switched off, and the offer checked again, so
+        // it can be sold; any other running item (a lit flare, an armed explosive) still spoils it
+        if (fixes) {
+            const runningMisc = (o: Obj): Obj | null =>
+                queued.has(o.uid) && (o.pid === PROTO_ID_GEIGER_COUNTER_II || o.pid === PROTO_ID_STEALTH_BOY_II)
+                    ? o
+                    : ((o.inventory ?? []).map(runningMisc).find((x) => x) ?? null)
+            const done = new Set<number>()
+            for (;;) {
+                const copy = playerBarterTable.map(runningMisc).find((x) => x) ?? null
+                if (!copy || done.has(copy.uid)) {
+                    break
+                }
+                done.add(copy.uid)
+                // the real item holds the trickle event; the table holds its working copy
+                miscItemTurnOff(queued.get(copy.uid)!, player)
+                copy.miscOn = false
+                switchItemProto(
+                    copy,
+                    copy.pid === PROTO_ID_STEALTH_BOY_II ? PROTO_ID_STEALTH_BOY_I : PROTO_ID_GEIGER_COUNTER_I,
+                )
+                queued = queuedItems()
+            }
+        }
+        // (priced after the switch-off: an item off is the "I" proto's)
+        const playerOffered = totalAmount(playerBarterTable)
+        const merchantNeed = barterMinPlayerOffer(merchantBarterTable)
         const queuedOffer = playerBarterTable.some(isQueued)
         // [dh2] barter_running_item=dh2: the merchant says what is wrong with it (CE: 28)
         if (queuedOffer && Config.engine.barterRunningItem === 'dh2') {

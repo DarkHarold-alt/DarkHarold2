@@ -45,6 +45,7 @@ import { getMessage, getRandomInt, RollResult } from '../util.js'
 import { skillRoll } from '../skillUse.js'
 import { uiGetTimer } from '../uiBarter/swap.js'
 import { Config } from '../config.js'
+import { engineFixes } from '../engineFixes.js'
 import type { Critter } from './Critter.js'
 import { sfallIniGetString } from '../sfallIni.js'
 import type { objUseMethods } from './objUse.js'
@@ -497,6 +498,17 @@ export function useFlare(obj: Obj, source: Critter): boolean {
     }
     if (source.isPlayer) {
         uiLog(getMessage('proto', 587) ?? 'You light the flare.')
+    }
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp obj_use_flare_hack / obj_use_flare_hook,
+    // wiki/rp_fixes.md 2.1): from a carried stack only one flare is lit — it splits off (a new
+    // object) and goes into the carrier's inventory on its own, the rest of the stack stays
+    // unlit where it was; CE lights the whole stack
+    const holder = engineFixes() && (obj.amount ?? 1) > 1 ? itemOwner(obj) : null
+    if (holder) {
+        const one = giveNewUid(obj.clone().setAmount(1))
+        obj.amount -= 1
+        obj = one
+        holder.inventory.push(obj) // (CE item_add_force: no weight check, never stacks a lit flare)
     }
     switchItemProto(obj, PROTO_ID_LIT_FLARE)
     obj.lightRadius = 8

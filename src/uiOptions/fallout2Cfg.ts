@@ -263,6 +263,11 @@ export function applyDh2(dh2: { [key: string]: string }): void {
     if (ra !== null) {
         Config.engine.recordActions = ra !== 0
     }
+    //   engine_fixes=sfall  the engine bug fixes sfall makes beyond CE (default ce, wiki/rp_fixes.md)
+    const engFix = (dh2['engine_fixes'] ?? '').trim().toLowerCase()
+    if (engFix === 'ce' || engFix === 'sfall') {
+        Config.engine.engineFixes = engFix
+    }
     //   script_fixes=0  the decompiled scripts keep the original bugs (default 1, SCRIPT_FIXES)
     const sf = int(dh2['script_fixes'])
     if (sf !== null) {

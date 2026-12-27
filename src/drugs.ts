@@ -34,6 +34,7 @@ import { getMessage, getRandomInt } from './util.js'
 import { perkDescriptionById } from './perks/cePerks.js'
 import { isDh1 } from './gameProfile.js'
 import { fo1Rules } from './rules/ruleSet.js'
+import { engineFixes } from './engineFixes.js'
 
 const PROTO_ID_JET = 259
 const PROTO_ID_JET_ANTIDOTE = 260
@@ -402,6 +403,12 @@ function withdrawalEventProcess(critter: Critter, isStart: boolean, pid: number,
         return
     }
     if (perk === PERK_JET_ADDICTION) {
+        // [dh2] engine_fixes=sfall (sfall BugFixes.cpp item_wd_process_hack, wiki/rp_fixes.md 2.1):
+        // the running Jet withdrawal queues itself again 7 days on, so the critter stays addicted
+        // (its event is what marks it) until the antidote
+        if (engineFixes()) {
+            insertWithdrawal(critter, false, 10080, perk, pid)
+        }
         return
     } // Jet withdrawal only ends with the antidote
     performWithdrawalEnd(critter, perk)
@@ -430,13 +437,35 @@ function resetWithdrawal(critter: Critter, gvar: number, onset: number): void {
         if (!ev.isStart) {
             performWithdrawalEnd(critter, ev.perk)
         }
-        e.userdata = 'withdrawal-cancelled'
-        e.cancelled = true
-        e.fn = () => {}
-        e.ticks = 1
+        cancelEvent(e)
         insertWithdrawal(critter, true, onset, ev.perk, ev.pid)
         return
     }
+}
+
+// [dh2] engine_fixes=sfall (sfall BugFixes.cpp item_d_take_drug_hook, wiki/rp_fixes.md 2.1): a critter
+// is addicted to a drug while it has a withdrawal event for that drug's pid queued (sfall's
+// CheckAddictByPid) — per critter, where CE asks the dude's addiction GVARs for everyone. For the
+// dude the GVAR still counts too, so a save from before the switch (a Jet addiction whose event is
+// gone) and the shared alcohol GVAR keep working.
+function withdrawalEventsFor(critter: Critter, pid: number): Scripting.TimedEvent[] {
+    return Scripting.timeEventList.filter((e) => e.obj === critter && parseWithdrawal(e.userdata)?.pid === pid)
+}
+
+function critterIsAddicted(critter: Critter, pid: number): boolean {
+    if (!engineFixes()) {
+        return dudeIsAddicted(pid)
+    }
+    return withdrawalEventsFor(critter, pid).length > 0 || (isDude(critter) && dudeIsAddicted(pid))
+}
+
+// Neutralise a pending event in place (this may run from inside the gameTick timed-event loop,
+// which splices by index) — as resetWithdrawal does.
+function cancelEvent(e: Scripting.TimedEvent): void {
+    e.userdata = 'withdrawal-cancelled'
+    e.cancelled = true
+    e.fn = () => {}
+    e.ticks = 1
 }
 
 function parseWithdrawal(userdata: any): { isStart: boolean; pid: number; perk: number } | null {
@@ -464,7 +493,23 @@ export function useDrug(item: Obj, user: Critter): boolean {
     }
     const stats = [drug.stat0, drug.stat1, drug.stat2]
 
-    if (item.pid === PROTO_ID_JET_ANTIDOTE && dudeIsAddicted(PROTO_ID_JET)) {
+    // [dh2] engine_fixes=sfall (sfall BugFixes.cpp item_d_take_drug_hook / item_d_take_drug_hack,
+    // wiki/rp_fixes.md 2.1): the antidote cures the critter that takes it — an NPC too — ends the
+    // withdrawal only when it has started, and removes that critter's queued Jet events
+    if (item.pid === PROTO_ID_JET_ANTIDOTE && engineFixes() && critterIsAddicted(user, PROTO_ID_JET)) {
+        const events = withdrawalEventsFor(user, PROTO_ID_JET)
+        const active = events.some((e) => parseWithdrawal(e.userdata)?.isStart === false)
+        // (a dude addicted only by the GVAR — an old save — ends it as CE does)
+        if (active || events.length === 0) {
+            performWithdrawalEnd(user, PERK_JET_ADDICTION)
+        }
+        events.forEach(cancelEvent)
+        if (isDude(user)) {
+            dudeClearAddiction(PROTO_ID_JET)
+        }
+        return true
+    }
+    if (item.pid === PROTO_ID_JET_ANTIDOTE && !engineFixes() && dudeIsAddicted(PROTO_ID_JET)) {
         performWithdrawalEnd(user, PERK_JET_ADDICTION)
         // CE leaves the withdrawal events queued (known_bugs AG74): a running one never ends
         // (withdrawalEventProcess returns early for Jet), one not started yet still starts.
@@ -491,7 +536,7 @@ export function useDrug(item: Obj, user: Critter): boolean {
         }
     }
 
-    if (!dudeIsAddicted(item.pid)) {
+    if (!critterIsAddicted(user, item.pid)) {
         let chance = drug.addictionRate ?? 0
         if (isDude(user)) {
             if (hasTrait(user, 'Chem Reliant')) {
