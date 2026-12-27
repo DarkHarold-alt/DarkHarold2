@@ -187,7 +187,16 @@ export function pathfinderFindPath(
         const s = hexToScreen(x, y)
         return s.x >= border.minX && s.x <= border.maxX && s.y >= border.minY && s.y <= border.maxY
     }
-    if (border && inside(from.x, from.y) && !inside(to.x, to.y)) {
+    // A walk up to something that fills its hex just past the border (v13ent's vault door) may end on
+    // that hex: the mover stops in front of it, inside.
+    const upToGoal =
+        !goalMustBeFree &&
+        block.has(toTile) &&
+        [0, 1, 2, 3, 4, 5].some((d) => {
+            const n = hexInDirection(to, d)
+            return inside(n.x, n.y)
+        })
+    if (border && inside(from.x, from.y) && !inside(to.x, to.y) && !upToGoal) {
         return []
     }
 
@@ -262,7 +271,7 @@ export function pathfinderFindPath(
                     continue
                 }
             }
-            if (border && !inside(n.x, n.y) && inside(tx, ty)) {
+            if (border && !inside(n.x, n.y) && inside(tx, ty) && !(upToGoal && tile === toTile)) {
                 continue
             }
 

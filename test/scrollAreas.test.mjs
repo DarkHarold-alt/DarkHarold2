@@ -5,7 +5,7 @@
 // positions come from hexToScreen, which test/hexGrid.test.mjs pins to tile.cc tileToScreenXY.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockerAreas, blockerGroups, chooseRing } from '../js/render/scrollAreas.js'
+import { blockerAreas, blockerGroups, chooseRing, doorNeedsBorder } from '../js/render/scrollAreas.js'
 import { hexToScreen } from '../js/geometry/hexScreen.js'
 
 const W = 200
@@ -113,4 +113,23 @@ test('no blockers: no ring', () => {
     const { hexArea, areas } = blockerAreas(new Set())
     assert.equal(areas.length, 0)
     assert.equal(chooseRing([], hexArea, areas, { x: 100, y: 100 }), null)
+})
+
+// [dh2] walk_limit is a DH2 addition (CE has no walk limit): the cases are doors of the original maps
+// with the black border of their elevation (known_bugs M15).
+test('walk_limit: a door past the border widens it only when it must', () => {
+    const box = (minX, maxX, minY, maxY) => ({ minX, maxX, minY, maxY })
+    // DH1 childrn1/1: the Cathedral's front doors, one outside, one inside
+    const cathedral = box(2640, 4880, 1033, 2181)
+    assert.equal(doorNeedsBorder({ x: 105, y: 131 }, cathedral), true)
+    assert.equal(doorNeedsBorder({ x: 99, y: 131 }, cathedral), false)
+    // newr1/0, newr3/0, gstfarm/0: just past it
+    assert.equal(doorNeedsBorder({ x: 150, y: 154 }, box(2736, 5136, 973, 2601)), true)
+    assert.equal(doorNeedsBorder({ x: 68, y: 133 }, box(3184, 5264, 997, 2577)), true)
+    assert.equal(doorNeedsBorder({ x: 46, y: 93 }, box(2720, 5104, 985, 2541)), true)
+    // v13ent/0: 2 px past it, used from inside
+    assert.equal(doorNeedsBorder({ x: 90, y: 65 }, box(2944, 6000, 1333, 3165)), false)
+    // newr2/1, sfchina2/1: rooms of their own, far outside
+    assert.equal(doorNeedsBorder({ x: 116, y: 136 }, box(2992, 5152, 817, 1905)), false)
+    assert.equal(doorNeedsBorder({ x: 122, y: 81 }, box(3840, 4880, 1105, 1809)), false)
 })
