@@ -81,7 +81,10 @@ inside the border, so all exits stay reachable: of all map elevations only `ncr2
 (2026-12-17): the front doors of DH1's `childrn1`/1 (the Cathedral) are the only way out. Only a door that
 cannot be used from inside and lies within half a CE view (320×190 px) of the border does so
 (`scrollAreas.ts doorNeedsBorder`, 2026-12-26: `childrn1`/1, `newr1`/0, `newr3`/0, `gstfarm`/0); a walk up to
-something that fills a hex just past the border ends in front of it (`v13ent`'s vault door). known_bugs M15.
+something that fills a hex just past the border ends in front of it (`v13ent`'s vault door). known_bugs M15. Measured on all 153 Fallout 2 and 72 Fallout 1 maps
+(2026-12-27, from map starts, exit-grid arrivals and ladders): only those four elevations grow by doors, and
+no door, ladder or stairs stays out of reach because of the border. `ncrent`'s exit to `ncr1` and `ncr4`'s to
+`v13ent` are closed by the maps themselves (force field, cave-in).
 
 `[dh2] scroll_player_limit=0` / console `setScrollPlayerLimit(false)` (`play.html#dev`) drops the
 480×400 px player limit: the view then goes as far as the ring and the black border
