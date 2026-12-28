@@ -57,13 +57,26 @@
                 text-align: center;
                 text-decoration: none;
             }
+            .change {
+                margin-top: 0.6em;
+                padding: 0.4em;
+                border: 1px solid #2a6b18;
+                color: #7fae74;
+                text-align: center;
+                text-decoration: none;
+            }
+            .change[hidden] {
+                display: none;
+            }
             .ready .go {
                 background: #3cf800;
                 color: #111;
                 font-weight: bold;
             }
             .go:hover,
-            .go:focus-visible {
+            .go:focus-visible,
+            .change:hover,
+            .change:focus-visible {
                 outline: 2px solid #fff;
                 outline-offset: 2px;
             }
@@ -72,19 +85,21 @@
     <body>
         <h1>DarkHarold2</h1>
         <p>Fallout 1 and 2 in the browser. Choose a game:</p>
-        <!-- src/import/startPage.ts fills in each state and turns "Import" into "Play" -->
+        <!-- src/import/startPage.ts fills in each state and turns "Import" into "Play" + "Change import" -->
         <main id="games">
             <section class="game" data-game="dh2">
                 <h2>Fallout 2</h2>
                 <p>Needs your own copy (Steam, GOG or CD).</p>
                 <p class="state muted">&nbsp;</p>
                 <a class="go" href="import.html">Import</a>
+                <a class="change" href="import.html#imports" hidden>Change import</a>
             </section>
             <section class="game" data-game="dh1">
                 <h2>Fallout 1</h2>
                 <p>Needs your own copy (Steam, GOG or CD).</p>
                 <p class="state muted">&nbsp;</p>
                 <a class="go" href="import.html">Import</a>
+                <a class="change" href="import.html#imports" hidden>Change import</a>
             </section>
             <section class="game" data-game="dh1demo">
                 <h2>Fallout demo (1997)</h2>
@@ -94,11 +109,12 @@
                 </p>
                 <p class="state muted">&nbsp;</p>
                 <a class="go" href="import.html">Import</a>
+                <a class="change" href="import.html#imports" hidden>Change import</a>
             </section>
         </main>
         <p>
             Each game is imported once: drop its folder on the import page, and this browser converts it and keeps it.
-            Nothing is uploaded. <a href="import.html">Import or delete games</a>
+            Nothing is uploaded. <a href="import.html#imports">Change, delete or find your imports</a>
         </p>
         <p class="muted">
             Unofficial, non-commercial fan project, not affiliated with Bethesda Softworks or Interplay.

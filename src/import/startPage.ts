@@ -1,4 +1,5 @@
-// Start page (index.html): one card per game, "Play" when its data is there, else "Import".
+// Start page (index.html): one card per game, "Play" when its data is there, else "Import";
+// "Change import" next to Play for a browser import.
 // The data is there after a browser import (opfs.ts import.json) or when the Python pipeline's
 // files are on this server (the same probe as dataGuard.ts). DH2 addition, no CE counterpart.
 
@@ -38,6 +39,7 @@ async function showGame(game: ImportGame): Promise<void> {
     const go = card.querySelector<HTMLAnchorElement>('.go')!
     go.textContent = ready ? 'Play' : 'Import'
     go.href = ready ? playUrl(game) : 'import.html'
+    card.querySelector<HTMLElement>('.change')!.hidden = manifest === null
 }
 
 function showGames(): void {

@@ -119,12 +119,15 @@ music not dropped; complete run with every required stage plus sound effects):
 Three full runs: 121 s, 123 s, 184 s (the last while other sessions loaded the CPU — export_images
 133 s instead of 88 s). Music adds 21 files, ~300 MB of WAV (Python's audio/ is 380 MB with them).
 
-**2026-12-28: the pack.** On another run of the same machine making one small file took 25–35 ms (mostly
-`createSyncAccessHandle`), so `copy_raw` took 290 s for Fallout 1's 7 878 files (16 MB), now 0.5 s: `copy_raw`
-puts them all into one file (`opfs.ts` `pack.bin`, places in `pack.json`), and the archives are read in
-blocks of 1 MiB (`vfs.ts BlockBlob`: about 50 reads for 2 500 files). The service worker and
-`importCache.ts` look in the pack first; older imports without one still work. The table above and
-the next paragraph are from before it.
+**2026-12-28: the pack and the helper workers.** Making a file in OPFS took 25–35 ms on another run of the
+same machine (mostly `createSyncAccessHandle`), whatever its size, and an install with 29 520 loose files
+took 698 s. Now everything goes into one file (`opfs.ts`: `pack.bin`, places in `pack.json`); archives are
+read in blocks of 1 MiB (`vfs.ts BlockBlob`), loose files 16 ahead (`convert.ts inOrder`); pictures and
+sounds are converted in up to 8 helper workers, half of the cores (`pool.ts`, `convertWorker.ts`), on the
+import worker itself where it cannot start any. The same install: 86 s with reading the folder
+(copy_raw 6.7, export_images 38, export_pros 4.2, export_maps 3.0, export_audio 2.2, speech and movies
+1.5 s). The service worker and `importCache.ts` look in the pack first; older imports still work. The
+table above and the next paragraph are from before it.
 
 Where the time goes: `copy_raw` writes 4 622 small files at ~3 ms each — the OPFS per-file cost
 (open + sync access handle + close), not the bytes. `export_images` is ~70 % PNG deflate
@@ -339,6 +342,8 @@ none of that.
 
 ## 4. Prototype
 
+- `import.html#imports` (2026-12-28, **Change import** on the start page) — the imports with Play / Delete (asks
+  first) and their usual folder on the disk (`src/import/storagePlace.ts`, from the user agent).
 - `index.html` (`src/import/startPage.ts`, 2026-12-25) — start page: a card per game, **Play** when it is
   imported or the pipeline's files are on the server, else **Import**.
 - `import.html` — drop zone (files or the whole install folder; `.dat` files sorted in CE load

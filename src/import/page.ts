@@ -10,6 +10,7 @@ import { classifyPath, detectGame, GAME_TITLES, playUrl, selectSources } from '.
 import { IMPORT_GAMES, ImportGame, requiredStages } from './importer.js'
 import { clearImport, readManifest, ImportManifest } from './opfs.js'
 import { overallProgress, stageLabel } from './progress.js'
+import { storagePlace } from './storagePlace.js'
 import type { StartMessage, WorkerMessage } from './worker.js'
 
 interface Picked {
@@ -149,6 +150,15 @@ async function showPicked(): Promise<void> {
     $<HTMLButtonElement>('start').disabled = pickedGame === null || converting
 }
 
+/** Asks before a delete; none while an import is being written. */
+function mayDelete(what: string): boolean {
+    if (converting) {
+        alert('An import is running. Wait until it is done.')
+        return false
+    }
+    return confirm(`Delete ${what}? Your saved games stay. To play again you need to import the game files again.`)
+}
+
 /** The imports in this browser, one line each with its Play link; `#play` opens the newest. */
 async function showImports(): Promise<void> {
     const el = $('state')
@@ -163,16 +173,21 @@ async function showImports(): Promise<void> {
             newest = m
         }
         const line = document.createElement('div')
+        line.className = 'import'
         line.textContent = `${GAME_TITLES[game]}: imported ${new Date(m.date).toLocaleString()}, ${m.files} files, ${(m.bytes / 1e6).toFixed(0)} MB from ${m.sources
             .filter((s) => /\.dat$/i.test(s.name))
             .map((s) => s.name)
             .join(', ')} `
         const play = document.createElement('a')
         play.href = playUrl(game)
-        play.textContent = 'play'
+        play.className = 'button'
+        play.textContent = 'Play'
         const del = document.createElement('button')
-        del.textContent = 'delete'
+        del.textContent = 'Delete'
         del.addEventListener('click', async () => {
+            if (!mayDelete(`the import of ${GAME_TITLES[game]}`)) {
+                return
+            }
             await clearImport(game)
             await notifyServiceWorker()
             log(`${GAME_TITLES[game]}: import deleted`)
@@ -190,6 +205,18 @@ async function showImports(): Promise<void> {
     if (newest) {
         play.href = playUrl(newest.game ?? 'dh2')
         play.textContent = `Play ${GAME_TITLES[newest.game ?? 'dh2']}`
+    }
+}
+
+function showPlace(): void {
+    const { browser, folder, hint } = storagePlace(navigator.userAgent)
+    const el = $('place')
+    if (folder) {
+        const code = document.createElement('code')
+        code.textContent = folder
+        el.append(`Usually, in ${browser}: `, code, '. ', hint)
+    } else {
+        el.textContent = `In the profile folder of ${browser}. ${hint}`
     }
 }
 
@@ -275,6 +302,7 @@ async function init(): Promise<void> {
     if (navigator.storage.persist) {
         void navigator.storage.persist() // ask that the browser does not evict the import
     }
+    showPlace()
     await showImports()
     await showStorage()
     await showPicked()
@@ -320,6 +348,9 @@ async function init(): Promise<void> {
         start()
     }
     $('clear').addEventListener('click', async () => {
+        if (!mayDelete('every import')) {
+            return
+        }
         for (const game of IMPORT_GAMES) {
             await clearImport(game)
         }

@@ -19,6 +19,7 @@ You bring your own copy of the game ([GOG](https://www.gog.com/en/game/fallout_2
 3. Click **Convert**, wait a few minutes, then click **Play**.
 
 The conversion runs only once per game: the result stays in your browser's private storage and is never uploaded.
+**Change import** on the start page replaces or deletes it and shows where it is on your disk.
 All three can be installed side by side. Next time, choose the game on the [start page](https://darkharold-alt.github.io/DarkHarold2/), or open it directly:
 
 | Game | Address |
