@@ -7,22 +7,68 @@
 // 1997 demo (#game=dh1demo); each game's import is kept apart (opfs.ts), so all three can be there.
 
 import { classifyPath, detectGame, GAME_TITLES, playUrl, selectSources } from './detect.js'
-import { IMPORT_GAMES, ImportGame } from './importer.js'
+import { IMPORT_GAMES, ImportGame, requiredStages } from './importer.js'
 import { clearImport, readManifest, ImportManifest } from './opfs.js'
+import { overallProgress, stageLabel } from './progress.js'
 import type { StartMessage, WorkerMessage } from './worker.js'
 
 interface Picked {
     archives: File[]
-    loose: { name: string; file: File }[]
+    loose: Map<string, File> // by the name in the game's data; a later file replaces an earlier one
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const picked: Picked = { archives: [], loose: [] }
+const picked: Picked = { archives: [], loose: new Map() }
 
 function log(line: string): void {
     const el = $('log')
     el.textContent += line + '\n'
     el.scrollTop = el.scrollHeight
+}
+
+/** The box below the drop area, on screen while the page scrolls: a bar at `value` (0..1), one that
+ *  only shows work going on (null) or none (undefined), and a line of text. */
+function showStatus(text: string, value?: number | null): void {
+    $('status').hidden = false
+    const bar = $<HTMLProgressElement>('bar')
+    bar.hidden = value === undefined
+    if (typeof value === 'number') {
+        bar.value = value
+    } else {
+        bar.removeAttribute('value')
+    }
+    $('progress').textContent = text
+}
+
+/** An import is running: the status box shows it, and no second one can start. */
+let converting = false
+
+/** Files looked at since the last drop (walk), for the status line. */
+let filesSeen = 0
+
+/** Reads dropped or chosen files (`collect`), with the status box showing it. */
+async function pick(collect: () => Promise<void>): Promise<void> {
+    if (!converting) {
+        showStatus('Reading your files …', null)
+    }
+    filesSeen = 0
+    try {
+        await collect()
+        await showPicked()
+    } catch (e) {
+        log('ERROR ' + String(e))
+        if (!converting) {
+            showStatus('These files could not be read (see the log below).')
+        }
+        return
+    }
+    if (!converting) {
+        showStatus(
+            pickedGame
+                ? `${GAME_TITLES[pickedGame]} found. Press Convert to start.`
+                : 'No complete game found in these files (see Picked below).',
+        )
+    }
 }
 
 /** The game of the picked files (detectGame), once showPicked ran. */
@@ -39,51 +85,68 @@ function classify(path: string, file: File): void {
         }
         return
     }
-    picked.loose = picked.loose.filter((l) => l.name !== c.name)
-    picked.loose.push({ name: c.name, file })
+    picked.loose.delete(c.name) // (to the end: the last one dropped is the last in the list)
+    picked.loose.set(c.name, file)
 }
 
-async function walk(entry: FileSystemEntry, prefix: string): Promise<void> {
-    if (entry.isFile) {
-        const file = await new Promise<File>((ok, fail) => (entry as FileSystemFileEntry).file(ok, fail))
-        classify(prefix + entry.name, file)
-        return
+const looseFiles = () => Array.from(picked.loose, ([name, file]) => ({ name, file }))
+
+const openFile = (entry: FileSystemEntry) =>
+    new Promise<File>((ok, fail) => (entry as FileSystemFileEntry).file(ok, fail))
+
+/** Reads dropped entries into `picked`, in order. The files of a batch are opened together, and only
+ *  those an import reads: an install folder can hold tens of thousands. */
+async function walk(entries: FileSystemEntry[], prefix: string): Promise<void> {
+    const files = await Promise.all(
+        entries.map((e) => (e.isFile && classifyPath(prefix + e.name) ? openFile(e) : null)),
+    )
+    for (const [i, entry] of entries.entries()) {
+        const file = files[i]
+        if (file) {
+            classify(prefix + entry.name, file)
+        }
+        if (entry.isFile) {
+            filesSeen++
+            continue
+        }
+        const reader = (entry as FileSystemDirectoryEntry).createReader()
+        for (;;) {
+            const batch = await new Promise<FileSystemEntry[]>((ok, fail) => reader.readEntries(ok, fail))
+            if (batch.length === 0) {
+                break
+            }
+            await walk(batch, prefix + entry.name + '/')
+        }
     }
-    const reader = (entry as FileSystemDirectoryEntry).createReader()
-    for (;;) {
-        const batch = await new Promise<FileSystemEntry[]>((ok, fail) => reader.readEntries(ok, fail))
-        if (batch.length === 0) {
-            break
-        }
-        for (const e of batch) {
-            await walk(e, prefix + entry.name + '/')
-        }
+    if (!converting) {
+        showStatus(`Reading your files … ${filesSeen}`, null)
     }
 }
 
 async function showPicked(): Promise<void> {
+    const loose = looseFiles()
     pickedGame = await detectGame(picked.archives.map((f) => ({ name: f.name, blob: f })))
     const mb = (n: number) => (n / 1e6).toFixed(1) + ' MB'
     const lines: string[] = []
     if (pickedGame) {
-        const used = selectSources(pickedGame, picked.archives, picked.loose)
+        const used = selectSources(pickedGame, picked.archives, loose)
         lines.push(`Game: ${GAME_TITLES[pickedGame]}`)
         lines.push(...used.archives.map((f) => `${f.name} (${mb(f.size)})`))
         if (used.loose.length) {
             lines.push(`${used.loose.length} loose files (${mb(used.loose.reduce((n, l) => n + l.file.size, 0))})`)
         }
-        const unused = picked.archives.length - used.archives.length + picked.loose.length - used.loose.length
+        const unused = picked.archives.length - used.archives.length + loose.length - used.loose.length
         if (unused) {
             lines.push(`(${unused} other files, not read for ${GAME_TITLES[pickedGame]})`)
         }
-    } else if (picked.archives.length || picked.loose.length) {
+    } else if (picked.archives.length || loose.length) {
         lines.push(
             `${picked.archives.map((f) => f.name).join(', ') || 'no .dat files'}: not a game install yet ` +
                 '(Fallout 2 or Fallout 1: master.dat and critter.dat; the Fallout demo: Falldemo.dat)',
         )
     }
     $('picked').textContent = lines.length ? lines.join('\n') : 'nothing yet'
-    $<HTMLButtonElement>('start').disabled = pickedGame === null
+    $<HTMLButtonElement>('start').disabled = pickedGame === null || converting
 }
 
 /** The imports in this browser, one line each with its Play link; `#play` opens the newest. */
@@ -144,12 +207,14 @@ async function notifyServiceWorker(): Promise<void> {
 
 function start(): void {
     const game = pickedGame
-    if (!game) {
+    if (!game || converting) {
         return
     }
+    converting = true
+    showStatus('Preparing …', null)
     const worker = new Worker('js/import/worker.js', { type: 'module' })
     const maps = $<HTMLInputElement>('maps').value.trim()
-    const used = selectSources(game, picked.archives, picked.loose)
+    const used = selectSources(game, picked.archives, looseFiles())
     log(`importing ${GAME_TITLES[game]} (${used.archives.map((a) => a.name).join(', ')})`)
     const msg: StartMessage = {
         type: 'start',
@@ -161,27 +226,40 @@ function start(): void {
         movies: $<HTMLInputElement>('movies').checked,
         maps: maps ? maps.split(/[\s,]+/) : undefined,
     }
+    const stages = [
+        ...requiredStages(game),
+        ...(msg.audio ? ['export_audio'] : []),
+        ...(msg.speech ? ['export_speech'] : []),
+        ...(msg.movies ? ['export_movies'] : []),
+    ]
     $<HTMLButtonElement>('start').disabled = true
+    const failed = (message: string): void => {
+        log('ERROR ' + message)
+        converting = false
+        showStatus('The import stopped with an error (see the log below).')
+        worker.terminate()
+        $<HTMLButtonElement>('start').disabled = false
+    }
+    worker.onerror = (e) => failed(e.message || 'the import worker could not start')
     const t0 = performance.now()
     worker.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         const m = e.data
         if (m.type === 'progress') {
-            $('progress').textContent = `${m.stage}: ${m.done} / ${m.total} ${m.label}`
-            $<HTMLProgressElement>('bar').value = m.total ? m.done / m.total : 0
+            const value = overallProgress(stages, m.stage, m.total ? m.done / m.total : 0)
+            showStatus(`${Math.floor(value * 100)} % · ${stageLabel(m.stage)}: ${m.done} / ${m.total}`, value)
         } else if (m.type === 'log') {
             log(m.line)
         } else if (m.type === 'done') {
             log(`done in ${((performance.now() - t0) / 1000).toFixed(1)} s (page clock)`)
-            $('progress').textContent = 'done'
+            converting = false
+            showStatus(`Done. ${GAME_TITLES[game]} is ready to play.`, 1)
             worker.terminate()
             await notifyServiceWorker()
             await showImports()
             await showStorage()
             ;(window as unknown as { dh2ImportResult: ImportManifest }).dh2ImportResult = m.manifest
         } else {
-            log('ERROR ' + m.message)
-            worker.terminate()
-            $<HTMLButtonElement>('start').disabled = false
+            failed(m.message)
         }
     }
     worker.postMessage(msg)
@@ -213,28 +291,29 @@ async function init(): Promise<void> {
         const entries = Array.from(e.dataTransfer?.items ?? [])
             .map((i) => i.webkitGetAsEntry())
             .filter((x): x is FileSystemEntry => x !== null)
-        for (const entry of entries) {
-            await walk(entry, '')
-        }
-        await showPicked()
+        await pick(async () => {
+            await walk(entries, '')
+        })
     })
-    const fromInput = async (input: HTMLInputElement) => {
-        for (const f of Array.from(input.files ?? [])) {
-            classify(f.webkitRelativePath || f.name, f)
-        }
-        await showPicked()
-    }
+    const fromInput = (input: HTMLInputElement) =>
+        pick(async () => {
+            for (const f of Array.from(input.files ?? [])) {
+                classify(f.webkitRelativePath || f.name, f)
+            }
+        })
     $<HTMLInputElement>('files').addEventListener('change', (e) => void fromInput(e.target as HTMLInputElement))
     $<HTMLInputElement>('folder').addEventListener('change', (e) => void fromInput(e.target as HTMLInputElement))
     // test aid (the automated browser cannot drop files): import.html#src=a/master.dat,a/critter.dat
     // fetches same-origin files and treats them as dropped; #autostart begins the import
     const srcList = /src=([^&]*)/.exec(location.hash)
     if (srcList) {
-        for (const url of decodeURIComponent(srcList[1]).split(',')) {
-            const blob = await (await fetch(url)).blob()
-            classify(url, new File([blob], url.slice(url.lastIndexOf('/') + 1)))
-        }
-        await showPicked()
+        const urls = decodeURIComponent(srcList[1]).split(',')
+        await pick(async () => {
+            for (const url of urls) {
+                const blob = await (await fetch(url)).blob()
+                classify(url, new File([blob], url.slice(url.lastIndexOf('/') + 1)))
+            }
+        })
     }
     $('start').addEventListener('click', start)
     if (srcList && location.hash.includes('autostart')) {
@@ -246,7 +325,10 @@ async function init(): Promise<void> {
         }
         await notifyServiceWorker()
         picked.archives = []
-        picked.loose = []
+        picked.loose.clear()
+        if (!converting) {
+            $('status').hidden = true
+        }
         await showPicked()
         await showImports()
         await showStorage()

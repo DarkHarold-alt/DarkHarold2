@@ -338,6 +338,8 @@ none of that.
   order, `f2_res.dat` / `sfall.dat` skipped as in `setup.py`, `sound/music/*.acm` and loose
   `data/**` files laid over the archives as CE's data folder), options (sound, a map subset),
   progress, timings, storage use, "Delete the import", "Play".
+  Since 2026-12-28 a status bar under the drop area stays on screen: moving while the dropped files are
+  read, then one bar over the whole conversion (`progress.ts`). Dropped files are opened in batches.
 - Test aid: `import.html#src=<url>,<url>&autostart` fetches same-origin files instead of a drop
   (the automated browser cannot drop files). Used with a local junction to the install, never
   committed.

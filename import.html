@@ -28,8 +28,18 @@
                 max-height: 22em;
                 overflow: auto;
             }
+            #status {
+                position: sticky;
+                top: 0;
+                bottom: 0;
+                margin-top: 0.8em;
+                padding: 0.6em;
+                background: #000;
+                border: 1px solid #3cf800;
+            }
             progress {
                 width: 100%;
+                accent-color: #3cf800;
             }
             button,
             a.button {
@@ -78,6 +88,10 @@
             <label>or pick files <input id="files" type="file" multiple /></label>
             <label>or a folder <input id="folder" type="file" webkitdirectory /></label>
         </div>
+        <div id="status" role="status" hidden>
+            <progress id="bar"></progress>
+            <div id="progress"></div>
+        </div>
         <h3>Picked</h3>
         <pre id="picked"></pre>
         <p>
@@ -93,8 +107,6 @@
             <button id="clear">Delete every import</button>
             <a id="play" class="button" href="play.html" hidden>Play</a>
         </p>
-        <progress id="bar" value="0"></progress>
-        <div id="progress" class="muted"></div>
         <pre id="log"></pre>
         <p id="state"></p>
         <p id="storage" class="muted"></p>
