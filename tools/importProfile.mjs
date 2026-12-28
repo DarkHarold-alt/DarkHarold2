@@ -16,7 +16,7 @@ import { extname, join } from 'node:path'
 import { chromium } from 'playwright'
 
 const STEAM = 'C:/Program Files (x86)/Steam/steamapps/common/'
-/** The install folder imported for a game. */
+/** The install folder (or a .zip of it) imported for a game. */
 export function importSrcFor(game = 'dh2') {
     return (
         process.env.IMPORT_SRC ||
@@ -35,7 +35,7 @@ export const IMPORT_PATH = /^(games\/(dh1|dh1demo)\/)?(art|proto|maps|lut|data|a
 export function checkImportSrc(tool, game = 'dh2') {
     const src = importSrcFor(game)
     const needs = game === 'dh1demo' ? 'falldemo.dat' : 'master.dat'
-    if (!src || !existsSync(join(src, needs))) {
+    if (!src || !existsSync(/\.zip$/i.test(src) ? src : join(src, needs))) {
         const what = { dh2: 'the Fallout 2 install', dh1: 'the Fallout 1 install', dh1demo: "the Fallout demo's" }[game]
         console.error(`${tool}: no ${needs} in ${src || '(no folder)'}. Set IMPORT_SRC to ${what} folder.`)
         process.exit(2)
@@ -128,8 +128,8 @@ export async function ensureImport(base, args, fresh, game = 'dh2') {
         }
         console.log(`importing ${importSrc} into ${importProfile} ...`)
         const t0 = Date.now()
-        await page.setInputFiles('#folder', importSrc)
-        await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 120000 })
+        await page.setInputFiles(/\.zip$/i.test(importSrc) ? '#files' : '#folder', importSrc)
+        await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 300000 })
         const picked = await page.textContent('#picked')
         console.log('  picked: ' + picked.split('\n').join(', '))
         if (!picked.includes({ dh2: 'Fallout 2', dh1: 'Fallout 1', dh1demo: 'Fallout demo' }[game])) {
@@ -143,7 +143,13 @@ export async function ensureImport(base, args, fresh, game = 'dh2') {
         )
         const log = await page.evaluate(() => document.getElementById('log').textContent)
         if (log.includes('ERROR')) {
-            throw new Error('import failed:\n' + log.split('\n').filter((l) => l.includes('ERROR')).join('\n'))
+            throw new Error(
+                'import failed:\n' +
+                    log
+                        .split('\n')
+                        .filter((l) => l.includes('ERROR'))
+                        .join('\n'),
+            )
         }
         manifest = await readImportManifest(page, game)
         console.log(

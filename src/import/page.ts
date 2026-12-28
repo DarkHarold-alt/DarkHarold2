@@ -6,11 +6,13 @@
 // The game comes from the files (detect.ts): Fallout 2, Fallout 1 (play.html#game=dh1) or the
 // 1997 demo (#game=dh1demo); each game's import is kept apart (opfs.ts), so all three can be there.
 
+import { inOrder } from './convert.js'
 import { classifyPath, detectGame, GAME_TITLES, playUrl, selectSources } from './detect.js'
 import { IMPORT_GAMES, ImportGame, requiredStages } from './importer.js'
 import { clearImport, readManifest, ImportManifest } from './opfs.js'
 import { overallProgress, stageLabel } from './progress.js'
 import { storagePlace } from './storagePlace.js'
+import { unzip, zipEntries } from './zip.js'
 import type { StartMessage, WorkerMessage } from './worker.js'
 
 interface Picked {
@@ -59,7 +61,7 @@ async function pick(collect: () => Promise<void>): Promise<void> {
     } catch (e) {
         log('ERROR ' + String(e))
         if (!converting) {
-            showStatus('These files could not be read (see the log below).')
+            showStatus(e instanceof ZipError ? e.message : 'These files could not be read (see the log below).')
         }
         return
     }
@@ -90,7 +92,48 @@ function classify(path: string, file: File): void {
     picked.loose.set(c.name, file)
 }
 
+/** A .zip dropped or picked itself: one inside a dropped folder is not the game's. */
+const isZip = (path: string) => /^[^/]+\.zip$/i.test(path)
+
+class ZipError extends Error {}
+
+/** The files of a .zip as if its folder had been dropped; only those the game reads are unpacked. */
+async function classifyZip(zip: File): Promise<void> {
+    try {
+        const entries = (await zipEntries(zip)).filter((e) => classifyPath(e.path))
+        const isArchive = (path: string) => classifyPath(path)?.kind === 'archive'
+        const total = entries.reduce((n, e) => n + e.size, 0)
+        let done = 0
+        const unpack = (list: typeof entries) =>
+            inOrder(
+                list,
+                8,
+                (e) => unzip(zip, e),
+                (file, e) => {
+                    classify(e.path, file)
+                    done += e.size
+                    if (!converting) {
+                        showStatus(`Unpacking ${zip.name} …`, total ? done / total : null)
+                    }
+                },
+            )
+        if (!converting) {
+            showStatus(`Unpacking ${zip.name} …`, null)
+        }
+        await unpack(entries.filter((e) => isArchive(e.path)))
+        const game = await detectGame(picked.archives.map((f) => ({ name: f.name, blob: f })))
+        const loose = entries
+            .filter((e) => !isArchive(e.path))
+            .map((entry) => ({ entry, name: (classifyPath(entry.path) as { name: string }).name }))
+        await unpack((game ? selectSources(game, picked.archives, loose).loose : loose).map((l) => l.entry))
+    } catch (e) {
+        throw new ZipError(`${zip.name}: ${e instanceof Error ? e.message : e}`)
+    }
+}
+
 const looseFiles = () => Array.from(picked.loose, ([name, file]) => ({ name, file }))
+
+const add = async (path: string, file: File) => (isZip(path) ? classifyZip(file) : classify(path, file))
 
 const openFile = (entry: FileSystemEntry) =>
     new Promise<File>((ok, fail) => (entry as FileSystemFileEntry).file(ok, fail))
@@ -99,12 +142,14 @@ const openFile = (entry: FileSystemEntry) =>
  *  those an import reads: an install folder can hold tens of thousands. */
 async function walk(entries: FileSystemEntry[], prefix: string): Promise<void> {
     const files = await Promise.all(
-        entries.map((e) => (e.isFile && classifyPath(prefix + e.name) ? openFile(e) : null)),
+        entries.map((e) =>
+            e.isFile && (classifyPath(prefix + e.name) || isZip(prefix + e.name)) ? openFile(e) : null,
+        ),
     )
     for (const [i, entry] of entries.entries()) {
         const file = files[i]
         if (file) {
-            classify(prefix + entry.name, file)
+            await add(prefix + entry.name, file)
         }
         if (entry.isFile) {
             filesSeen++
@@ -326,7 +371,7 @@ async function init(): Promise<void> {
     const fromInput = (input: HTMLInputElement) =>
         pick(async () => {
             for (const f of Array.from(input.files ?? [])) {
-                classify(f.webkitRelativePath || f.name, f)
+                await add(f.webkitRelativePath || f.name, f)
             }
         })
     $<HTMLInputElement>('files').addEventListener('change', (e) => void fromInput(e.target as HTMLInputElement))
@@ -339,7 +384,8 @@ async function init(): Promise<void> {
         await pick(async () => {
             for (const url of urls) {
                 const blob = await (await fetch(url)).blob()
-                classify(url, new File([blob], url.slice(url.lastIndexOf('/') + 1)))
+                const name = url.slice(url.lastIndexOf('/') + 1)
+                await add(isZip(name) ? name : url, new File([blob], name))
             }
         })
     }

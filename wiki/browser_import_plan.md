@@ -342,6 +342,9 @@ none of that.
 
 ## 4. Prototype
 
+- A `.zip` of an install (or the demo's `falldemo.zip`) is dropped or picked as it is (2026-12-28,
+  `src/import/zip.ts`): `page.ts` unpacks only the files the game reads, stored or deflate, ZIP64 included;
+  one inside a dropped folder is left alone.
 - `import.html#imports` (2026-12-28, **Change import** on the start page) — the imports with Play / Delete (asks
   first) and their usual folder on the disk (`src/import/storagePlace.ts`, from the user agent).
 - `index.html` (`src/import/startPage.ts`, 2026-12-25) — start page: a card per game, **Play** when it is

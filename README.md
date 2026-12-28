@@ -14,7 +14,7 @@ You bring your own copy of the game ([GOG](https://www.gog.com/en/game/fallout_2
 ## Play in the browser — nothing to install
 
 1. Open **[DarkHarold2](https://darkharold-alt.github.io/DarkHarold2/)** (Chrome or Edge recommended) and click **Import** under your game.
-2. Drag your game folder onto the page (or click and pick it): **Fallout 2**, **Fallout 1** or the **1997 Fallout
+2. Drag your game folder, or a `.zip` of it, onto the page (or click and pick it): **Fallout 2**, **Fallout 1** or the **1997 Fallout
    demo**. The page recognises which one it is.
 3. Click **Convert**, wait a few minutes, then click **Play**.
 
@@ -43,7 +43,7 @@ right-click it → **Manage** → **Browse local files**. The folder that opens 
 
 Interplay gave the 1997 Fallout demo away for free: one town (Scrapheap) with content the full game does not have.
 It is kept at the Internet Archive: **[Fallout Demo — archive.org](https://archive.org/details/FalloutDemo)**
-(`falldemo.zip`, about 20 MB, unofficial mirror). Unzip it and drop the `falldemo` folder on the import page.
+(`falldemo.zip`, about 20 MB, unofficial mirror). Drop the zip on the import page as it is.
 
 ### Settings
 
