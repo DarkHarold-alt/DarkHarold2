@@ -32,10 +32,15 @@ export const CE_PROFILE: { readonly [key: string]: string } = {
     save_text: 'ce',
     menu_text: 'ce',
     fps_overlay: '0',
+    screen_buttons: '0',
     // combat and drawing
     combat_start: 'ce',
     combat_outline: 'ce',
     outline_through_walls: '0',
+    outline_enemy: 'ce',
+    outline_ally: 'ce',
+    outline_fill: '0', // CE draws the outline only
+    outline_border: '100',
     egg_mode: 'ce-egg',
     object_sort: 'ce',
     anim_offset_model: 'ce',

@@ -13,6 +13,7 @@ import { hexDistance } from '../geometry.js'
 import { hexIsInFrontOf, hexIsToRightOf } from '../geometry/hexScreen.js'
 import { getActiveScrollBarBounds } from './camera.js'
 import { cycleTime } from '../colorCycle.js'
+import { outlineLook } from '../outlineColors.js'
 import type { FrameCell } from '../renderer.js'
 
 declare module './webglContext.js' {
@@ -835,36 +836,17 @@ WebGLRenderer.prototype.renderObjectOutlined = function (obj: Obj): void {
     this.renderObject(obj)
 }
 
-// CE outline colors (object.cc:4704 objectDrawOutline): OUTLINE_TYPE_HOSTILE =
-// palette 243 (red), OUTLINE_TYPE_FRIENDLY = palette 229 (green). CE also
-// cycles a few palette shades down the sprite height for a shimmer effect;
-// DH2 uses one flat color per type as a documented simplification.
-// 'blue' is a DH2 addition (no CE equivalent) — neutral critters not yet
-// hostile and not on the player's team, so an unprovoked target can be
-// spotted (even through walls) before attacking. See Combat.refreshHighlights().
-const OUTLINE_COLORS: { [name: string]: [number, number, number] } = {
-    red: [1, 0, 0],
-    green: [0, 1, 0],
-    yellow: [1, 1, 0],
-    blue: [0.3, 0.6, 1],
-    // OUTLINE_TYPE_32 (palette 61): a critter out of sight but within PER × 5 ([dh2] combat_outline=ce)
-    unseen: [164 / 255, 136 / 255, 48 / 255],
-}
-
 function getOutlineFillAlpha(): number {
-    return Config.ui.outlineFillAlpha ?? 0.2
+    return Config.ui.outlineFillAlpha
 }
 function getOutlineBorderAlpha(): number {
-    return Config.ui.outlineBorderAlpha ?? 0.5
+    return Config.ui.outlineBorderAlpha
 }
-/** [dh2] outline_through_walls (DH2 outlines only): the fill tint is drawn in the post-roof pass,
+/** [dh2] outline_through_walls: the fill tint is drawn in the post-roof pass,
  *  over walls and roofs, instead of right after the sprite. */
 function outlineFillThroughWalls(): boolean {
-    return Config.ui.outlineThroughWalls && Config.ui.combatOutline === 'dh2'
+    return Config.ui.outlineThroughWalls
 }
-// The see-through silhouette is stronger than the in-place tint: over a wall it is all there is
-// of the critter.
-const THROUGH_WALLS_FILL_ALPHA = 0.35
 
 // CE ref: object.cc:874 _obj_render_post_roof() — combat outlines (and the
 // item-pickup highlight) are drawn as a flat solid-color silhouette in a
@@ -917,7 +899,8 @@ WebGLRenderer.prototype.renderOutlinePass = function (objs: Obj[]): void {
             continue
         }
 
-        const color = OUTLINE_COLORS[obj.outline] ?? OUTLINE_COLORS.red
+        const look = outlineLook(obj.outline)
+        const color = look.rgb
         if (this.uCellTexel) {
             gl.uniform2f(this.uCellTexel, 1 / renderInfo.uniformFrameWidth, 1 / renderInfo.uniformFrameHeight)
         }
@@ -932,7 +915,7 @@ WebGLRenderer.prototype.renderOutlinePass = function (objs: Obj[]): void {
         if (outlineFillThroughWalls() && getOutlineFillAlpha() > 0) {
             gl.uniform1i(this.uOutlineMode, 1)
             gl.uniform3f(this.uOutlineColor, color[0], color[1], color[2])
-            gl.uniform1f(this.uOutlineAlpha, Math.max(getOutlineFillAlpha(), THROUGH_WALLS_FILL_ALPHA))
+            gl.uniform1f(this.uOutlineAlpha, getOutlineFillAlpha())
             this.renderFrame(obj.art, baseX, baseY, w, h, renderInfo.cell, /*lit*/ false)
         }
 
@@ -944,6 +927,11 @@ WebGLRenderer.prototype.renderOutlinePass = function (objs: Obj[]): void {
             gl.uniform1i(this.uOutlineMode, 2)
             gl.uniform3f(this.uOutlineColor, color[0], color[1], color[2])
             gl.uniform1f(this.uOutlineAlpha, borderAlpha)
+            // CE objectDrawOutline: the next colour every frameHeight / bands rows (none if that is 0)
+            const bandRows = look.bands ? Math.trunc(renderInfo.frameHeight / look.bands) : 0
+            gl.uniform1i(this.uOutlineBands, bandRows ? look.bands : 0)
+            gl.uniform1f(this.uOutlineBandRows, bandRows)
+            gl.uniform1i(this.uOutlinePalette, look.palette)
             for (const [dx, dy] of [
                 [-1, 0],
                 [1, 0],
@@ -985,7 +973,7 @@ function renderOutlineFill(
         return
     }
     const gl = r.gl
-    const color = OUTLINE_COLORS[obj.outline] ?? OUTLINE_COLORS.red
+    const color = outlineLook(obj.outline).rgb
     gl.uniform1i(r.uOutlineMode, 1)
     gl.uniform3f(r.uOutlineColor, color[0], color[1], color[2])
     gl.uniform1f(r.uOutlineAlpha, fillAlpha)

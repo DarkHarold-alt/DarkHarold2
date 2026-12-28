@@ -111,6 +111,9 @@ export const Config = {
         // [dh2] fullscreen_exit_button: 1 (default) — the Fullscreen button stays in fullscreen as
         // "Exit Fullscreen"; 0 — hidden in fullscreen (Esc leaves it), shown again outside
         fullscreenExitButton: true,
+        // [dh2] screen_buttons: 1 (default, DH2) — the Settings (F2) and Fullscreen (F5) buttons at the
+        // top right (src/screenButtons.ts); 0 — neither, as CE (the keys still work)
+        screenButtons: true,
         // [dh2] worldmap_entry: 'exit' (default, DH2) — a town entered from the world map
         // without its own entrance tile starts the party at the map's world-map exit grid;
         // 'ce' — the map header's start (map.cc mapLoad). See src/map/worldmapEntry.ts.
@@ -201,14 +204,22 @@ export const Config = {
         // border only; DH2's offset-stamp technique (4 near-overlapping 1px
         // copies) renders as a solid fill in practice — kept deliberately,
         // by request, with separate alpha controls for the fill vs the
-        // protruding border sliver. Tune via setOutlineFillAlpha()/
-        // setOutlineBorderAlpha() in the browser console.
-        outlineFillAlpha: 0.2,
+        // protruding border sliver. [dh2] outline_fill / outline_border (percent; CE: 0 / 100), or
+        // setOutlineFillAlpha() / setOutlineBorderAlpha() in the browser console.
+        outlineFillAlpha: 0.35,
         outlineBorderAlpha: 0.5,
-        // [dh2] outline_through_walls: 1 (default, DH2) — with combat_outline=dh2 the outlined
-        // critters' colour fill is drawn after walls and roofs, so they show through them as a
-        // tinted silhouette; 0 — the fill stays in depth order (a wall in front hides it) and only
-        // the border shows through, as CE draws its outline (object.cc _obj_render_post_roof).
+        // [dh2] outline_enemy / outline_neutral / outline_ally: a colour of src/outlineColors.ts, or 'ce'
+        // (enemy, ally) — CE's palette entries (object.cc objectDrawOutline)
+        outlineEnemy: 'red',
+        outlineNeutral: 'blue',
+        outlineAlly: 'green',
+        // [dh2] outline_shimmer: 1 (default) — the outline's colour bands run down the sprite, as CE's
+        // (cycle.cc colorCycleTicker turns the palette entries objectDrawOutline uses); 0 — one flat colour
+        outlineShimmer: true,
+        // [dh2] outline_through_walls: 1 (default, DH2) — the outlined critters' colour fill is
+        // drawn after walls and roofs, so they show through them as a tinted silhouette; 0 — the
+        // fill stays in depth order (a wall in front hides it) and only the border shows through,
+        // as CE draws its outline (object.cc _obj_render_post_roof).
         outlineThroughWalls: true,
         // FO2-CE ref: preferences.cc — combat message verbosity
         combatMessages: 'verbose' as 'brief' | 'verbose',

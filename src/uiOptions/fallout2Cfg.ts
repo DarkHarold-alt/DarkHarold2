@@ -24,6 +24,7 @@ limitations under the License.
 import { applyProfile } from './ceProfile.js'
 import { applyDh1Rules } from '../rules/ruleSet.js'
 import { Config, DRAG_WINDOWS } from '../config.js'
+import { OUTLINE_COLORS } from '../outlineColors.js'
 import { services } from '../state/services.js'
 import { dbg } from '../logger.js'
 import { getFileText } from '../util.js'
@@ -434,10 +435,40 @@ export function applyDh2(dh2: { [key: string]: string }): void {
     if (saveText === 'center' || saveText === 'ce') {
         Config.ui.saveText = saveText
     }
-    //   outline_through_walls=1|0     DH2 outlines' colour fill seen through walls (default) or border only
+    //   screen_buttons=1|0            the Settings and Fullscreen buttons (default) or none (F2 / F5 still work)
+    const scb = int(dh2['screen_buttons'])
+    if (scb !== null) {
+        Config.ui.screenButtons = scb !== 0
+    }
+    //   outline_through_walls=1|0     the outlines' colour fill seen through walls (default) or border only
     const otw = int(dh2['outline_through_walls'])
     if (otw !== null) {
         Config.ui.outlineThroughWalls = otw !== 0
+    }
+    //   outline_enemy, outline_neutral, outline_ally=<colour>   src/outlineColors.ts; enemy / ally also ce
+    const outlineColor = (value: string | undefined, hasCe: boolean, set: (v: string) => void) => {
+        const v = (value ?? '').trim().toLowerCase()
+        if (Object.keys(OUTLINE_COLORS).includes(v) || (hasCe && v === 'ce')) {
+            set(v)
+        }
+    }
+    outlineColor(dh2['outline_enemy'], true, (v) => (Config.ui.outlineEnemy = v))
+    outlineColor(dh2['outline_neutral'], false, (v) => (Config.ui.outlineNeutral = v))
+    outlineColor(dh2['outline_ally'], true, (v) => (Config.ui.outlineAlly = v))
+    //   outline_fill=0-100            how strongly the colour covers the sprite, percent (default 35, CE 0)
+    const ofl = int(dh2['outline_fill'])
+    if (ofl !== null) {
+        Config.ui.outlineFillAlpha = Math.max(0, Math.min(100, ofl)) / 100
+    }
+    //   outline_border=0-100          how solid the outline itself is, percent (default 50, CE 100)
+    const obd = int(dh2['outline_border'])
+    if (obd !== null) {
+        Config.ui.outlineBorderAlpha = Math.max(0, Math.min(100, obd)) / 100
+    }
+    //   outline_shimmer=1|0           the outline flickers as in CE (default) or keeps one flat colour
+    const osh = int(dh2['outline_shimmer'])
+    if (osh !== null) {
+        Config.ui.outlineShimmer = osh !== 0
     }
     //   combat_outline=dh2|ce         combat outlines: DH2's (blue neutrals) or CE's line-of-fire rule
     const co = dh2['combat_outline']?.trim().toLowerCase()

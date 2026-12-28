@@ -250,6 +250,8 @@ All UI files render to DOM elements over the WebGL canvas.
 | `src/floatText.ts` | Floating text over critters in the CE interface font (text_object.cc textObjectAdd: wrap, outline, float_msg colours) |
 | `src/uiOptions/fallout2Cfg.ts` | Reads `fallout2.cfg` into Config at startup (`config.cc`, `settings.cc`) |
 | `src/uiSettingsMenu.ts` | The DH2 settings menu (F2, DH2 addition): the `[dh2]` switches as DH2 / CE while playing; entries in `uiOptions/dh2SettingsTable.ts`, applying and localStorage in `uiOptions/dh2Settings.ts` |
+| `src/screenButtons.ts` | The Settings (F2) and Fullscreen (F5) buttons at the top right and the fullscreen key (DH2 addition) |
+| `src/outlineColors.ts` | Combat outline colours: DH2's choices and CE's palette bands (`objectDrawOutline`) |
 | `src/questData.ts` | CE `questInit` / `holodiskInit`: quests from `data/data/quests.txt` + quests.msg + map.msg, holodisks from `data/data/holodisk.txt` |
 | `src/questLog.ts` | Reads GVARs against `questData` to produce the active/completed quest list |
 | `src/events.ts` | Pub/sub `Events` module + `scheduleExplosion` helper (52 lines) |

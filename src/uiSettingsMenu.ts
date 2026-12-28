@@ -3,7 +3,7 @@
 // Entries: uiOptions/dh2SettingsTable.ts; applying and storing: uiOptions/dh2Settings.ts. CE's own
 // preferences (difficulty, volumes, ...) stay in the Preferences window (uiOptions.ts).
 
-import { isDh1 } from './gameProfile.js'
+import { gameStorageName, isDh1 } from './gameProfile.js'
 import { isSettingsKey } from './keyBindings.js'
 import { zsortMap } from './object.js'
 import { services } from './state/services.js'
@@ -12,7 +12,7 @@ import { world } from './state/world.js'
 import { makePanelDraggable } from './uiDrag.js'
 import { CE_COLOR, font1, font3, FoText } from './uiFont.js'
 import { UIMode } from './uiMode.js'
-import { changeDh2Settings, resetDh2Settings } from './uiOptions/dh2Settings.js'
+import { changeDh2Settings, exportDh2Settings, importDh2Settings, resetDh2Settings } from './uiOptions/dh2Settings.js'
 import {
     DH2_SETTINGS,
     nextChoice,
@@ -72,6 +72,26 @@ function wrap(text: string): string[] {
     return lines
 }
 
+function downloadText(text: string, name: string): void {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Let the player choose a text file (nothing happens when they cancel). */
+function pickTextFile(onText: (text: string) => void, onError: () => void): void {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.cfg,.txt,.ini'
+    input.onchange = () => {
+        input.files?.[0]?.text().then(onText, onError)
+    }
+    input.click()
+}
+
 /** What the running game keeps of a switch and has to be told about; the rest reads Config as it goes. */
 function refreshGame(): void {
     if (world.gMap) {
@@ -111,6 +131,7 @@ export function openSettingsMenu(): void {
 
     const head = box(panel, { display: 'flex', justifyContent: 'space-between', marginBottom: '12px' })
     new FoText(font3, isDh1() ? 'DH1 SETTINGS' : 'DH2 SETTINGS', CE_COLOR.label).appendTo(head)
+    const files = box(head, { display: 'flex', gap: '6px' })
     const tabs = box(panel, { display: 'flex', gap: '4px', marginBottom: '8px' })
     const rows = box(panel, { height: `${ROWS * ROW_H}px` })
     const help = box(panel, { height: '56px', borderTop: BORDER, paddingTop: '8px', boxSizing: 'border-box' })
@@ -158,7 +179,7 @@ export function openSettingsMenu(): void {
                 redraw()
                 showHelp(s.help, s.when ?? '')
             },
-            CE_COLOR.green,
+            s.color?.(value) ?? CE_COLOR.green,
         )
         btn.dataset.setting = s.key
         Object.assign(btn.style, { width: '130px', padding: '4px 9px' })
@@ -175,6 +196,31 @@ export function openSettingsMenu(): void {
         refreshGame()
         redraw()
     }
+
+    const fileName = `${gameStorageName('dh2_settings')}.cfg`
+    const exportButton = button(files, 'EXPORT', () => {
+        downloadText(exportDh2Settings(settings), fileName)
+        showHelp(`Saved as ${fileName} in your downloads.`)
+    })
+    exportButton.onmouseenter = () => showHelp('Save all settings of this menu as a file.')
+    const importButton = button(files, 'IMPORT', () => {
+        pickTextFile(
+            (text) => {
+                const { taken, bad } = importDh2Settings(text)
+                if (!closeMenu) {
+                    return // closed while the file was read
+                }
+                refreshGame()
+                redraw()
+                showHelp(
+                    taken ? `${taken} settings imported.` : 'No DarkHarold2 settings in this file.',
+                    bad.length ? `Not understood: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ' ...' : ''}` : '',
+                )
+            },
+            () => showHelp('The file could not be read.'),
+        )
+    })
+    importButton.onmouseenter = () => showHelp('Load settings from an exported file or a fallout2.cfg.')
 
     button(
         foot,
@@ -195,8 +241,8 @@ export function openSettingsMenu(): void {
     const before = uiState.uiMode
     uiState.uiMode = UIMode.dialog
     const onKey = (e: KeyboardEvent) => {
-        if (/^F(5|11|12)$/.test(e.key) || e.ctrlKey || e.metaKey) {
-            return // the browser's own (reload, full screen, developer tools)
+        if (/^F1[12]$/.test(e.key) || e.ctrlKey || e.metaKey) {
+            return // the browser's own (its own full screen, developer tools)
         }
         e.preventDefault()
         e.stopPropagation()

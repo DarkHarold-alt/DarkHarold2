@@ -112,24 +112,46 @@ function heartKeyName(value: string): string | null {
     return /^[a-z0-9 ]$/.test(k) ? k : null
 }
 
-// The DH2 settings menu (src/uiSettingsMenu.ts; not in CE): F2, moved with [keys] dh2_settings=.
-// F2 is CE's volume down, which stays on Shift+F2 — and on F2 itself once the menu is moved.
-const SETTINGS_ACTION = 'dh2_settings'
-const SETTINGS_KEY = 'F2'
-let settingsKey = SETTINGS_KEY
+// DH2's own keys (not in CE), each on a CE key whose action stays on Shift + that key — and on the key
+// itself once [keys] moves DH2's: the settings menu (src/uiSettingsMenu.ts), F2, CE's volume down;
+// fullscreen (src/screenButtons.ts), F5, CE's load game (also Ctrl+L).
+const DH2_KEYS = {
+    dh2_settings: { key: 'F2', ceAction: 'volume_down' },
+    dh2_fullscreen: { key: 'F5', ceAction: 'load' },
+} as const
+type Dh2Action = keyof typeof DH2_KEYS
+const defaultDh2Keys = (): Record<Dh2Action, string> => ({
+    dh2_settings: DH2_KEYS.dh2_settings.key,
+    dh2_fullscreen: DH2_KEYS.dh2_fullscreen.key,
+})
+let dh2Keys = defaultDh2Keys()
 
-/** Does this press open (or close) the settings menu? An action that [keys] put on F2 keeps it. */
-export function isSettingsKey(e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>): boolean {
+type KeyPress = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>
+
+function isDh2Key(e: KeyPress, action: Dh2Action): boolean {
     if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) {
         return false
     }
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
-    if (key !== settingsKey) {
+    if (key !== dh2Keys[action]) {
         return false
     }
-    const action = byKey.get(key)
-    return key !== SETTINGS_KEY || action === undefined || action === 'volume_down'
+    if (key !== DH2_KEYS[action].key) {
+        return true // moved here by [keys]
+    }
+    // the default key: an action that [keys] put on it keeps it
+    if ((Object.keys(dh2Keys) as Dh2Action[]).some((a) => a !== action && dh2Keys[a] === key)) {
+        return false
+    }
+    const bound = byKey.get(key)
+    return bound === undefined || bound === DH2_KEYS[action].ceAction
 }
+
+/** Does this press open (or close) the settings menu? */
+export const isSettingsKey = (e: KeyPress): boolean => isDh2Key(e, 'dh2_settings')
+
+/** Does this press switch fullscreen on or off? */
+export const isFullscreenKey = (e: KeyPress): boolean => isDh2Key(e, 'dh2_fullscreen')
 
 let gameKeys: Record<string, string> = { ...CE_GAME_KEYS }
 let byKey = new Map<string, string>() // pressed key → action
@@ -164,7 +186,7 @@ export function bindGameKey(action: string, value: string): boolean {
 /** Back to CE's layout (tests). */
 export function resetGameKeys(): void {
     gameKeys = { ...CE_GAME_KEYS }
-    settingsKey = SETTINGS_KEY
+    dh2Keys = defaultDh2Keys()
     rebuild()
 }
 
@@ -217,12 +239,12 @@ export function applyKeysSection(keys: { [name: string]: string } | undefined): 
     for (const raw in keys) {
         const name = raw.trim().toLowerCase()
         const value = keys[raw]
-        if (name === SETTINGS_ACTION) {
+        if (name === 'dh2_settings' || name === 'dh2_fullscreen') {
             const key = parseKeyName(value)
             if (key === null) {
                 bad.push(`${raw}=${value}`)
             } else {
-                settingsKey = key
+                dh2Keys[name] = key
             }
             continue
         }
