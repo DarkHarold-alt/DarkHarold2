@@ -48,7 +48,7 @@ async function importExists(): Promise<boolean> {
  *  unless the registration is gone) and wait until it is active. */
 async function awaitServiceWorker(): Promise<boolean> {
     try {
-        await navigator.serviceWorker.register('sw.js')
+        await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
         await Promise.race([
             navigator.serviceWorker.ready,
             new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 10000)),

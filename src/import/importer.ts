@@ -79,6 +79,14 @@ class CountingSink implements Sink {
         this.bytes += typeof data === 'string' ? data.length : data.length
         await this.inner.write(path, data)
     }
+    async pack(path: string, data: Uint8Array): Promise<void> {
+        if (!this.inner.pack) {
+            return this.write(path, data)
+        }
+        this.files++
+        this.bytes += data.length
+        await this.inner.pack(path, data)
+    }
 }
 
 /** Source files the engine reads as they are, under data/ (what tools/setup.py
@@ -187,9 +195,15 @@ export async function runImport(src: SourceFS, out: Sink, opts: ImportOptions = 
         switch (name) {
             case 'copy_raw': {
                 const paths = src.list(/./).filter(isRawCopy)
-                for (let i = 0; i < paths.length; i++) {
+                // read a few at a time (loose files are read one by one), kept in order
+                const step = 16
+                for (let i = 0; i < paths.length; i += step) {
                     progress(i, paths.length, paths[i])
-                    await sink.write(`data/${paths[i]}`, await src.read(paths[i]))
+                    const batch = paths.slice(i, i + step)
+                    const data = await Promise.all(batch.map((p) => src.read(p)))
+                    for (const [k, p] of batch.entries()) {
+                        await sink.pack(`data/${p}`, data[k])
+                    }
                 }
                 break
             }

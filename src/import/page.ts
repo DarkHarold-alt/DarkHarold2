@@ -271,7 +271,7 @@ async function init(): Promise<void> {
             'This browser has no service workers or no private file system (OPFS): the import needs both.'
         return
     }
-    await navigator.serviceWorker.register('sw.js')
+    await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }) // its js/import/swServe.js too
     if (navigator.storage.persist) {
         void navigator.storage.persist() // ask that the browser does not evict the import
     }

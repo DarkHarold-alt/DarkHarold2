@@ -4,12 +4,12 @@
 // DH2 addition, no CE counterpart.
 
 const STAGE_SECONDS: { [stage: string]: number } = {
-    copy_raw: 40, // many small files: 13 s to minutes, depending on the disk
+    copy_raw: 1,
     export_images: 90,
     export_pros: 6,
     export_maps: 6,
     export_audio: 8,
-    export_speech: 5,
+    export_speech: 15,
     export_movies: 5,
 }
 

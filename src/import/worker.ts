@@ -2,6 +2,7 @@
 // (import.html → page.ts posts the Files; the page stays responsive meanwhile).
 
 import { ImportGame, runImport, mountSources } from './importer.js'
+import { BlockBlob } from './vfs.js'
 import { clearImport, IMPORT_MANIFEST, ImportManifest, importRoot, OpfsSink } from './opfs.js'
 
 export interface StartMessage {
@@ -36,7 +37,7 @@ self.onmessage = async (event: MessageEvent<StartMessage>) => {
         const sink = new OpfsSink(root)
         const tMount = performance.now()
         const src = await mountSources(
-            msg.archives.map((f) => ({ name: f.name, blob: f })),
+            msg.archives.map((f) => ({ name: f.name, blob: new BlockBlob(f) })),
             msg.loose.map((l) => ({ name: l.name, blob: l.file })),
             msg.game,
         )
@@ -60,6 +61,7 @@ self.onmessage = async (event: MessageEvent<StartMessage>) => {
                 }
             },
         })
+        await sink.finish()
         const manifest: ImportManifest = {
             game: msg.game,
             date: new Date().toISOString(),

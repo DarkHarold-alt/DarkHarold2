@@ -7,7 +7,7 @@
 
 import { keepFolder } from './fileCache.js'
 import { game } from './gameProfile.js'
-import { importRoot, readManifest } from './import/opfs.js'
+import { importRoot, readManifest, readPacked } from './import/opfs.js'
 import { dbg } from './logger.js'
 
 const FOLDERS = ['data/scripts', 'data/text', 'data/data', 'data/premade', 'data/maps', 'lut/lst']
@@ -45,6 +45,7 @@ export async function preloadImport(): Promise<void> {
     fromImport = true
     const started = performance.now()
     const root = await importRoot(game(), false)
+    const packed = await readPacked(root!, (path) => FOLDERS.some((f) => path.startsWith(f + '/')))
     let count = 0
     await Promise.all(
         FOLDERS.map(async (path) => {
@@ -56,6 +57,14 @@ export async function preloadImport(): Promise<void> {
                 }
                 await readFolder(dir, path, files)
             } catch {
+                files.clear() // no folder of its own: packed, or not in this import
+            }
+            for (const [name, bytes] of packed) {
+                if (name.startsWith(path + '/')) {
+                    files.set(name, bytes)
+                }
+            }
+            if (files.size === 0) {
                 return // not in this import (the demo has no premade/…): asked for as before
             }
             count += files.size

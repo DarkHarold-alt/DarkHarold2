@@ -50,6 +50,7 @@
     interface GameImport {
         dir: FileSystemDirectoryHandle
         stamp: string // the import's time: Last-Modified
+        pack: { file: File; index: Record<string, [number, number]> } | null // opfs.ts pack.bin, pack.json
     }
     /** per game folder ('' = DH2, 'games/dh1/', 'games/dh1demo/'): its import, or null */
     let roots = new Map<string, Promise<GameImport | null>>()
@@ -64,7 +65,7 @@
                         dir = await dir.getDirectoryHandle(name)
                     }
                     const manifest = JSON.parse(await (await (await dir.getFileHandle('import.json')).getFile()).text())
-                    return { dir, stamp: new Date(manifest.date).toUTCString() }
+                    return { dir, stamp: new Date(manifest.date).toUTCString(), pack: await openPack(dir) }
                 } catch {
                     return null // nothing imported (yet): every request goes to the network
                 }
@@ -74,8 +75,17 @@
         return r
     }
 
+    async function openPack(dir: FileSystemDirectoryHandle): Promise<GameImport['pack']> {
+        try {
+            const index = JSON.parse(await (await (await dir.getFileHandle('pack.json')).getFile()).text())
+            return { file: await (await dir.getFileHandle('pack.bin')).getFile(), index }
+        } catch {
+            return null // an import from before the pack
+        }
+    }
+
     /** The import's file for a project path, and the import's time. */
-    async function lookup(path: string): Promise<{ file: File; stamp: string } | null> {
+    async function lookup(path: string): Promise<{ file: Blob; stamp: string } | null> {
         const lower = path.toLowerCase()
         const game = GAME_PATH.exec(lower)
         const gameRoot = game ? game[0] : ''
@@ -83,6 +93,10 @@
         const imp = await root(gameRoot)
         if (!imp || !rest || rest === 'import.json') {
             return null
+        }
+        const packed = imp.pack?.index[rest]
+        if (packed) {
+            return { file: imp.pack!.file.slice(packed[0], packed[0] + packed[1]), stamp: imp.stamp }
         }
         let d = imp.dir
         const parts = rest.split('/')

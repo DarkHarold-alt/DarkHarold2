@@ -119,6 +119,13 @@ music not dropped; complete run with every required stage plus sound effects):
 Three full runs: 121 s, 123 s, 184 s (the last while other sessions loaded the CPU — export_images
 133 s instead of 88 s). Music adds 21 files, ~300 MB of WAV (Python's audio/ is 380 MB with them).
 
+**2026-12-28: the pack.** On another run of the same machine making one small file took 25–35 ms (mostly
+`createSyncAccessHandle`), so `copy_raw` took 290 s for Fallout 1's 7 878 files (16 MB), now 0.5 s: `copy_raw`
+puts them all into one file (`opfs.ts` `pack.bin`, places in `pack.json`), and the archives are read in
+blocks of 1 MiB (`vfs.ts BlockBlob`: about 50 reads for 2 500 files). The service worker and
+`importCache.ts` look in the pack first; older imports without one still work. The table above and
+the next paragraph are from before it.
+
 Where the time goes: `copy_raw` writes 4 622 small files at ~3 ms each — the OPFS per-file cost
 (open + sync access handle + close), not the bytes. `export_images` is ~70 % PNG deflate
 (`CompressionStream`) and ~30 % OPFS writes. Both parallelise: the DAT `File` objects can be

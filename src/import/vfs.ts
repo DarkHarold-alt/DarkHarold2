@@ -18,6 +18,39 @@ export interface BlobLike {
     slice(start?: number, end?: number): { arrayBuffer(): Promise<ArrayBuffer> }
 }
 
+const BLOCK = 1 << 20
+const BLOCKS_KEPT = 16
+
+/** A blob read in blocks of 1 MiB, the last 16 kept: an archive's small files lie side by side, and
+ *  every read of a File costs the browser milliseconds however short it is. */
+export class BlockBlob implements BlobLike {
+    readonly size: number
+    private blocks = new Map<number, Promise<ArrayBuffer>>()
+
+    constructor(private inner: BlobLike) {
+        this.size = inner.size
+    }
+
+    slice(start = 0, end = this.size): { arrayBuffer(): Promise<ArrayBuffer> } {
+        const n = Math.floor(start / BLOCK)
+        if (end <= start || end > this.size || Math.floor((end - 1) / BLOCK) !== n) {
+            return this.inner.slice(start, end) // across blocks, or longer than one
+        }
+        return { arrayBuffer: async () => (await this.block(n)).slice(start - n * BLOCK, end - n * BLOCK) }
+    }
+
+    private block(n: number): Promise<ArrayBuffer> {
+        const data =
+            this.blocks.get(n) ?? this.inner.slice(n * BLOCK, Math.min(this.size, (n + 1) * BLOCK)).arrayBuffer()
+        this.blocks.delete(n) // the last one used goes last
+        this.blocks.set(n, data)
+        if (this.blocks.size > BLOCKS_KEPT) {
+            this.blocks.delete(this.blocks.keys().next().value!)
+        }
+        return data
+    }
+}
+
 export type Reader = () => Promise<Uint8Array>
 
 export function normalizePath(path: string): string {
@@ -114,6 +147,8 @@ export class SourceFS {
 
 export interface Sink {
     write(path: string, data: Uint8Array | string): Promise<void>
+    /** For thousands of small files: may keep them together in one file (opfs.ts); else as write(). */
+    pack?(path: string, data: Uint8Array): Promise<void>
 }
 
 /** A Sink that keeps everything in memory (tests, the Node check). */
