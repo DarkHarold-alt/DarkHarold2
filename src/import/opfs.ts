@@ -10,13 +10,13 @@
 // with its own import.json. So the project paths the engine asks for in DH1 ("games/dh1/art/…")
 // are the OPFS paths, and the imports of the three games live side by side.
 //
-// The files copied as they are (scripts, texts, tables: thousands of a few KB) lie together in one
-// file, pack.bin, with pack.json giving each one's place: the browser takes 10-30 ms to make a file,
-// however small. The readers (swServe.ts, importCache.ts) look there first; an import made before
-// 2026-12-28 has no pack, and its files are all their own.
+// The converted files lie together in one file, pack.bin, with pack.json giving each one's place: the
+// browser takes 10-30 ms to make a file, however small, and an import is 20 000 of them. The readers
+// (swServe.ts, importCache.ts) look there first; an import made before 2026-12-28 has no pack, or one
+// with only some of its files, and the others are files of their own.
 //
 // The worker writes with createSyncAccessHandle (dedicated workers only; Chrome 102,
-// Firefox 111, Safari 15.2) — the fast path for tens of thousands of files.
+// Firefox 111, Safari 15.2).
 
 import { GAME_ROOTS, GameId } from '../gameProfile.js'
 import { Sink } from './vfs.js'
@@ -111,110 +111,102 @@ export async function readManifest(game: GameId = 'dh2'): Promise<ImportManifest
     }
 }
 
+/** Reads closer together than this come from the pack in one piece. */
+const GAP = 1 << 16
+
 /** The packed files of an import (opfs.ts pack.bin) for which `wanted` holds; none without a pack. */
 export async function readPacked(dir: Dir, wanted: (path: string) => boolean): Promise<Map<string, Uint8Array>> {
     const out = new Map<string, Uint8Array>()
+    let index: PackIndex
+    let pack: File
     try {
-        const index = JSON.parse(await (await (await dir.getFileHandle(PACK_INDEX)).getFile()).text()) as PackIndex
-        const pack = await (await (await dir.getFileHandle(PACK_FILE)).getFile()).arrayBuffer()
-        for (const [path, [offset, size]] of Object.entries(index)) {
-            if (wanted(path)) {
-                out.set(path, new Uint8Array(pack.slice(offset, offset + size)))
-            }
-        }
+        index = JSON.parse(await (await (await dir.getFileHandle(PACK_INDEX)).getFile()).text()) as PackIndex
+        pack = await (await dir.getFileHandle(PACK_FILE)).getFile()
     } catch {
-        // an import without a pack
+        return out // an import without a pack
     }
+    const files = Object.entries(index)
+        .filter(([path]) => wanted(path))
+        .map(([path, [offset, size]]) => ({ path, start: offset, end: offset + size }))
+        .sort((a, b) => a.start - b.start)
+    const pieces: { start: number; end: number; files: typeof files }[] = []
+    for (const f of files) {
+        const last = pieces[pieces.length - 1]
+        if (last && f.start - last.end <= GAP) {
+            last.end = Math.max(last.end, f.end)
+            last.files.push(f)
+        } else {
+            pieces.push({ start: f.start, end: f.end, files: [f] })
+        }
+    }
+    await Promise.all(
+        pieces.map(async (piece) => {
+            const bytes = await pack.slice(piece.start, piece.end).arrayBuffer()
+            for (const f of piece.files) {
+                out.set(f.path, new Uint8Array(bytes.slice(f.start - piece.start, f.end - piece.start)))
+            }
+        }),
+    )
     return out
 }
 
 const encoder = new TextEncoder()
 
-/** A Sink into OPFS; counts what it writes. */
+async function openSync(dir: Dir, name: string): Promise<SyncHandle> {
+    const handle = await dir.getFileHandle(name, { create: true })
+    const access = await (
+        handle as unknown as { createSyncAccessHandle(): Promise<SyncHandle> }
+    ).createSyncAccessHandle()
+    access.truncate(0)
+    return access
+}
+
+/** One file of its own in `dir` (the manifest, the pack's index). */
+export async function writeFile(dir: Dir, name: string, text: string): Promise<void> {
+    const access = await openSync(dir, name)
+    try {
+        writeAll(access, encoder.encode(text), 0, name)
+        access.flush()
+    } finally {
+        access.close()
+    }
+}
+
+function writeAll(access: SyncHandle, data: Uint8Array, at: number, name: string): void {
+    if (access.write(data, { at }) !== data.length) {
+        throw new Error(`the browser's storage is full (${name})`)
+    }
+}
+
+/** A Sink into an import's pack (dedicated workers only); counts what it writes. */
 export class OpfsSink implements Sink {
     files = 0
     bytes = 0
-    private dirs = new Map<string, Promise<Dir>>()
+    private pack: Promise<SyncHandle> | null = null
     private index = new Map<string, [number, number]>()
-    private packHandle: SyncHandle | null = null
-    private packSize = 0
+    private end = 0
 
     constructor(private root: Dir) {}
 
-    private dir(path: string): Promise<Dir> {
-        let d = this.dirs.get(path)
-        if (!d) {
-            const slash = path.lastIndexOf('/')
-            d =
-                slash < 0
-                    ? this.root.getDirectoryHandle(path, { create: true })
-                    : this.dir(path.slice(0, slash)).then((parent) =>
-                          parent.getDirectoryHandle(path.slice(slash + 1), { create: true }),
-                      )
-            this.dirs.set(path, d)
-        }
-        return d
-    }
-
-    async pack(path: string, data: Uint8Array): Promise<void> {
-        if (!this.packHandle) {
-            const handle = await this.root.getFileHandle(PACK_FILE, { create: true })
-            const open = (handle as unknown as { createSyncAccessHandle?: () => Promise<SyncHandle> })
-                .createSyncAccessHandle
-            if (!open) {
-                return this.write(path, data)
-            }
-            this.packHandle = await open.call(handle)
-            this.packHandle.truncate(0)
-        }
-        const written = this.packHandle.write(data, { at: this.packSize })
-        if (written !== data.length) {
-            throw new Error(`the browser's storage is full (${path})`)
-        }
-        this.index.set(path.toLowerCase(), [this.packSize, data.length])
-        this.packSize += data.length
+    async write(path: string, data: Uint8Array | string): Promise<void> {
+        const bytes = typeof data === 'string' ? encoder.encode(data) : data
+        this.pack ??= openSync(this.root, PACK_FILE)
+        const pack = await this.pack
+        writeAll(pack, bytes, this.end, path)
+        // the engine asks for "art/imageMap.json" and the game for "ART/INTRFACE/…": every name is
+        // kept lower case, swServe.ts looks up lower case; one written twice is the later one
+        this.index.set(path.toLowerCase(), [this.end, bytes.length])
+        this.end += bytes.length
         this.files++
-        this.bytes += data.length
+        this.bytes += bytes.length
     }
 
     /** Closes the pack and writes its index: before the manifest that makes the import valid. */
     async finish(): Promise<void> {
-        if (!this.packHandle) {
-            return
-        }
-        this.packHandle.flush()
-        this.packHandle.close()
-        this.packHandle = null
-        await this.write(PACK_INDEX, JSON.stringify(Object.fromEntries(this.index)))
-    }
-
-    async write(path: string, data: Uint8Array | string): Promise<void> {
-        // OPFS names are case-sensitive; the engine asks for "art/imageMap.json" and the game
-        // for "ART/INTRFACE/…": every name is stored lower case, swServe.ts looks up lower case
-        path = path.toLowerCase()
-        this.index.delete(path) // written again: no longer the packed one
-        const bytes = typeof data === 'string' ? encoder.encode(data) : data
-        const slash = path.lastIndexOf('/')
-        const dir = slash < 0 ? this.root : await this.dir(path.slice(0, slash))
-        const handle = await dir.getFileHandle(path.slice(slash + 1), { create: true })
-        const create = (handle as unknown as { createSyncAccessHandle?: () => Promise<SyncHandle> })
-            .createSyncAccessHandle
-        if (create) {
-            const access = await create.call(handle)
-            try {
-                access.truncate(0)
-                access.write(bytes, { at: 0 })
-                access.flush()
-            } finally {
-                access.close()
-            }
-        } else {
-            // the page (no sync handles outside a worker)
-            const w = await handle.createWritable()
-            await w.write(bytes as BlobPart)
-            await w.close()
-        }
-        this.files++
-        this.bytes += bytes.length
+        const pack = await this.pack
+        pack?.flush()
+        pack?.close()
+        this.pack = null
+        await writeFile(this.root, PACK_INDEX, JSON.stringify(Object.fromEntries(this.index)))
     }
 }

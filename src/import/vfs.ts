@@ -18,6 +18,9 @@ export interface BlobLike {
     slice(start?: number, end?: number): { arrayBuffer(): Promise<ArrayBuffer> }
 }
 
+/** Files a stage reads ahead: a loose file costs the browser milliseconds, waiting included. */
+export const READ_AHEAD = 16
+
 const BLOCK = 1 << 20
 const BLOCKS_KEPT = 16
 
@@ -63,11 +66,13 @@ export function normalizePath(path: string): string {
 export class SourceFS {
     private files = new Map<string, Reader>()
     private sizes = new Map<string, number>()
+    private protos = new Map<string, Promise<Uint8Array>>()
 
     /** Adds or replaces a file (a later layer wins). `size`: its unpacked size, when known
      *  without reading it (a DAT entry's directory record, a loose file's blob). */
     set(path: string, read: Reader, size?: number): void {
         const key = normalizePath(path)
+        this.protos.delete(key)
         this.files.set(key, read)
         if (size === undefined) {
             this.sizes.delete(key)
@@ -79,6 +84,7 @@ export class SourceFS {
     /** Removes a file (setup.py's rmtree / rename of an extracted folder). */
     delete(path: string): void {
         const key = normalizePath(path)
+        this.protos.delete(key)
         this.files.delete(key)
         this.sizes.delete(key)
     }
@@ -119,13 +125,27 @@ export class SourceFS {
         if (!r) {
             throw new Error(`not in the game files: ${path}`)
         }
-        return r()
+        return this.open(path, r)
+    }
+
+    /** The protos stay in memory (2 MB): export_pros reads them all, export_maps again. */
+    private open(path: string, read: Reader): Promise<Uint8Array> {
+        const key = normalizePath(path)
+        if (!key.endsWith('.pro')) {
+            return read()
+        }
+        let bytes = this.protos.get(key)
+        if (!bytes) {
+            bytes = read()
+            this.protos.set(key, bytes)
+        }
+        return bytes
     }
 
     /** read(), or null when the file is missing. */
     async tryRead(path: string): Promise<Uint8Array | null> {
         const r = this.files.get(normalizePath(path))
-        return r ? r() : null
+        return r ? this.open(path, r) : null
     }
 
     /** latin-1 text (the game's .msg, .txt, .lst, .gam files). */
@@ -147,8 +167,6 @@ export class SourceFS {
 
 export interface Sink {
     write(path: string, data: Uint8Array | string): Promise<void>
-    /** For thousands of small files: may keep them together in one file (opfs.ts); else as write(). */
-    pack?(path: string, data: Uint8Array): Promise<void>
 }
 
 /** A Sink that keeps everything in memory (tests, the Node check). */

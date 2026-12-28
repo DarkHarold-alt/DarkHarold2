@@ -2,7 +2,8 @@
 // reads → art/<subdir>/<name>.png + art/imageMap.json. A port of
 // tools/exportImagesPar.py convertAll (SUBDIRS, ownPalettes, getFRXTasks, getFRMTasks).
 
-import { frmSheet, frxSheet, readPAL, Sheet } from './frm.js'
+import { Converter, inlineConverter, inOrder } from './convert.js'
+import { frmSheet, readPAL, Sheet } from './frm.js'
 import { writeIndexedPNG } from './png.js'
 import { json, Sink, SourceFS } from './vfs.js'
 
@@ -28,6 +29,7 @@ export interface ImageOptions {
     progress?: Progress
     /** keep the sheets in memory for the cutout / world map stages */
     keep?: (key: string) => boolean
+    converter?: Converter // default: on this thread
 }
 
 export interface ImageResult {
@@ -73,41 +75,43 @@ export async function exportImages(src: SourceFS, out: Sink, opts: ImageOptions 
     for (const p of src.list(/^art\/[^/]+\/[^/]+\.pal$/)) {
         ownPalettes.set(p.slice(4, -4), readPAL(await src.read(p)))
     }
-    for (let i = 0; i < todo.length; i++) {
-        const t = todo[i]
-        opts.progress?.(i, todo.length, t.key)
-        let result
-        let pal = palette
-        let opaque = false // exportImagesPar getFRMTasks: a picture with its own palette (CA252)
+    const converter = opts.converter ?? inlineConverter
+    const load = async (t: (typeof tasks)[number]) => {
+        // exportImagesPar getFRMTasks: a picture with its own palette (CA252); the FR0-5 use color.pal
+        const own = t.frx ? undefined : ownPalettes.get(`${t.subdir}/${t.base}`)
+        const names = t.frx ? [0, 1, 2, 3, 4, 5].map((n) => `${t.key}.fr${n}`) : [`${t.key}.frm`]
+        let files
         try {
-            if (t.frx) {
-                const bufs: Uint8Array[] = []
-                for (let n = 0; n <= 5; n++) {
-                    const b = await src.tryRead(`art/${t.subdir}/${t.base}.fr${n}`)
-                    if (b) {
-                        bufs.push(b)
-                    }
-                }
-                result = frxSheet(bufs) // exportImagesPar: the FR0-5 use color.pal
-            } else {
-                result = frmSheet(await src.read(`art/${t.subdir}/${t.base}.frm`))
-                const own = ownPalettes.get(`${t.subdir}/${t.base}`)
-                pal = own ?? palette
-                opaque = own !== undefined
-            }
+            files = await Promise.all(names.map((n) => src.tryRead(n)))
         } catch (e) {
+            return { error: String(e) } // a broken archive entry
+        }
+        return converter.run({
+            type: 'image',
+            frx: t.frx,
+            files: files.filter((b) => b !== null),
+            palette: own ?? palette,
+            opaque: own !== undefined,
+            keep: opts.keep?.(t.key) ?? false,
+        })
+    }
+    await inOrder(todo, converter.lanes * 4, load, async (result, t, i) => {
+        opts.progress?.(i, todo.length, t.key)
+        if (!result.data) {
             // exportImagesPar would stop the pool; one broken picture should not end the import
-            console.warn(`${t.key}: ${e}`)
-            continue
+            console.warn(`${t.key}: ${result.error}`)
+            return
         }
         imageMap[t.key] = result.info
-        const png = await writeIndexedPNG(result.sheet.width, result.sheet.height, result.sheet.pixels, pal, opaque)
-        bytesWritten += png.length
-        await out.write(`${t.key}.png`, png)
-        if (opts.keep?.(t.key)) {
-            kept.set(t.key, { sheet: result.sheet, palette: pal })
+        bytesWritten += result.data.length
+        await out.write(`${t.key}.png`, result.data)
+        if (result.sheet) {
+            kept.set(t.key, {
+                sheet: result.sheet,
+                palette: (t.frx ? undefined : ownPalettes.get(`${t.subdir}/${t.base}`)) ?? palette,
+            })
         }
-    }
+    })
     opts.progress?.(todo.length, todo.length, 'art/imageMap.json')
     await out.write('art/imageMap.json', json(imageMap))
     return { imageMap, kept, bytesWritten }

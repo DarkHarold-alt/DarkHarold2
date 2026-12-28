@@ -17,6 +17,7 @@
 // the game's folder (gameProfile.ts GAME_ROOTS: games/dh1/, games/dh1demo/).
 
 import type { GameId } from '../gameProfile.js'
+import { Converter, inOrder } from './convert.js'
 import { mountDat } from './dat.js'
 import { convertEndgame } from './endgame.js'
 import { convertGam } from './gam.js'
@@ -25,12 +26,12 @@ import { convertLsts, sfxListDh1 } from './lst.js'
 import { exportMaps } from './maps.js'
 import { mveInfo } from '../mve.js'
 import { exportProtos } from './protos.js'
-import { convertAudio } from './audio.js'
+import { convertAudio } from './sounds.js'
 import { makeCutouts } from './cutouts.js'
 import { exportFonts } from './fonts.js'
 import { exportMaskFrms } from './masks.js'
 import { keepForLaterStages, KeptSheets, stitchWorldmap, worldmapDh1 } from './worldmap.js'
-import { BlobLike, Sink, SourceFS } from './vfs.js'
+import { BlobLike, READ_AHEAD, Sink, SourceFS } from './vfs.js'
 
 export interface NamedBlob {
     name: string // "master.dat", or a loose file's path under data/ ("sound/music/07desert.acm")
@@ -67,6 +68,7 @@ export interface ImportOptions {
     maps?: string[]
     progress?: (stage: string, done: number, total: number, label: string) => void
     log?: (line: string) => void
+    converter?: Converter // for pictures and sounds (pool.ts); default: on this thread
 }
 
 /** A Sink that counts per stage. */
@@ -79,14 +81,13 @@ class CountingSink implements Sink {
         this.bytes += typeof data === 'string' ? data.length : data.length
         await this.inner.write(path, data)
     }
-    async pack(path: string, data: Uint8Array): Promise<void> {
-        if (!this.inner.pack) {
-            return this.write(path, data)
-        }
-        this.files++
-        this.bytes += data.length
-        await this.inner.pack(path, data)
-    }
+}
+
+async function copyFiles(src: SourceFS, out: Sink, paths: string[], progress: Progress): Promise<void> {
+    await inOrder(paths, READ_AHEAD, src.read.bind(src), async (data, path, i) => {
+        progress(i, paths.length, path)
+        await out.write(`data/${path}`, data)
+    })
 }
 
 /** Source files the engine reads as they are, under data/ (what tools/setup.py
@@ -195,20 +196,15 @@ export async function runImport(src: SourceFS, out: Sink, opts: ImportOptions = 
         switch (name) {
             case 'copy_raw': {
                 const paths = src.list(/./).filter(isRawCopy)
-                // read a few at a time (loose files are read one by one), kept in order
-                const step = 16
-                for (let i = 0; i < paths.length; i += step) {
-                    progress(i, paths.length, paths[i])
-                    const batch = paths.slice(i, i + step)
-                    const data = await Promise.all(batch.map((p) => src.read(p)))
-                    for (const [k, p] of batch.entries()) {
-                        await sink.pack(`data/${p}`, data[k])
-                    }
-                }
+                await copyFiles(src, sink, paths, progress)
                 break
             }
             case 'export_images': {
-                const r = await exportImages(src, sink, { progress, keep: keepForLaterStages })
+                const r = await exportImages(src, sink, {
+                    progress,
+                    keep: keepForLaterStages,
+                    converter: opts.converter,
+                })
                 kept = r.kept
                 // setup.py export_images: egg / hilight masks over their palette pictures
                 await exportMaskFrms(src, sink)
@@ -265,16 +261,13 @@ export async function runImport(src: SourceFS, out: Sink, opts: ImportOptions = 
                 break
             }
             case 'export_audio': {
-                const r = await convertAudio(src, sink, { progress })
+                const r = await convertAudio(src, sink, { progress, converter: opts.converter })
                 note = `${r.files} sounds`
                 break
             }
             case 'export_speech': {
                 const paths = src.list(/^sound\/speech\/[^/]+\/[^/]+\.acm$/)
-                for (let i = 0; i < paths.length; i++) {
-                    progress(i, paths.length, paths[i])
-                    await sink.write(`data/${paths[i]}`, await src.read(paths[i]))
-                }
+                await copyFiles(src, sink, paths, progress)
                 note = `${paths.length} lines`
                 break
             }

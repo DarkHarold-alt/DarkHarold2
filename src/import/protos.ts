@@ -7,7 +7,8 @@
 // wiki/dh1_plan.md "DH1 demo"). The Python also makes the empty proto/<subdir>/ folders; a Sink
 // has no folders, so only pro.json is written.
 
-import { json, Sink, SourceFS } from './vfs.js'
+import { inOrder } from './convert.js'
+import { json, READ_AHEAD, Sink, SourceFS } from './vfs.js'
 
 export const PRO_SUBDIRS = ['items', 'critters', 'scenery', 'walls', 'tiles', 'misc']
 
@@ -399,7 +400,7 @@ export async function exportProtos(
     let done = 0
     for (const { subdir, paths } of files) {
         const obj: Obj = {}
-        for (const path of paths) {
+        await inOrder(paths, READ_AHEAD, src.read.bind(src), (data, path) => {
             const base = path.slice(`proto/${subdir}/`.length, -'.pro'.length)
             // int(baseFile) sits outside the try in extractPROs: a non-numeric name stops the stage
             if (!/^\s*[+-]?\d+(?:_\d+)*\s*$/.test(base)) {
@@ -409,11 +410,11 @@ export async function exportProtos(
             progress?.(done, total, `${subdir}/${base}`)
             done++
             try {
-                obj[id] = readPRO(await src.read(path), fmt)
+                obj[id] = readPRO(data, fmt)
             } catch {
                 errors.push(path)
             }
-        }
+        })
         root[subdir] = obj
     }
     await out.write('proto/pro.json', json(root))

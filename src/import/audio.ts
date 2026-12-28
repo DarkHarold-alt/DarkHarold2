@@ -11,10 +11,6 @@
 // The bit reader feeds zeros past the end of the file, as CE's soundDecoderReadNextChunk does,
 // so every file decodes to its header's sample count.
 
-import { Sink, SourceFS } from './vfs.js'
-
-export type Progress = (done: number, total: number, label: string) => void
-
 export interface DecodedACM {
     channels: number
     rate: number
@@ -614,42 +610,4 @@ export function rawWav(raw: Uint8Array, unsigned8: boolean): Uint8Array {
         }
     }
     return wavFile(samples, DEMO_RATE, 1)
-}
-
-/** convertAudio.py main: the sound effects (mono), the music, then the demo's raw .snd / .mus. */
-export async function convertAudio(
-    src: SourceFS,
-    out: Sink,
-    opts: { progress?: Progress } = {},
-): Promise<{ files: number; bytes: number }> {
-    if (!src.list(/^sound\/sfx\//).length) {
-        // convertAudio.main: "need SFX/" — nothing converted, music neither
-        return { files: 0, bytes: 0 }
-    }
-    type Kind = 'sfx' | 'music' | 'snd' | 'mus'
-    const tasks: { p: string; kind: Kind }[] = [
-        ...src.list(/^sound\/sfx\/[^/]+\.acm$/).map((p) => ({ p, kind: 'sfx' as Kind })),
-        ...src.list(/^sound\/music\/[^/]+\.acm$/).map((p) => ({ p, kind: 'music' as Kind })),
-        ...src.list(/^sound\/sfx\/[^/]+\.snd$/).map((p) => ({ p, kind: 'snd' as Kind })),
-        ...src.list(/^sound\/music\/[^/]+\.mus$/).map((p) => ({ p, kind: 'mus' as Kind })),
-    ]
-    let files = 0
-    let bytes = 0
-    for (let i = 0; i < tasks.length; i++) {
-        const { p, kind } = tasks[i]
-        const base = p.slice(p.lastIndexOf('/') + 1, -4)
-        const dir = kind === 'music' || kind === 'mus' ? 'music' : 'sfx'
-        opts.progress?.(i, tasks.length, `${dir}/${base}`)
-        const data = await src.read(p)
-        const wav = kind === 'music' ? musicWav(data) : kind === 'sfx' ? sfxWav(data) : rawWav(data, kind === 'snd')
-        if (!wav) {
-            console.warn(`could not decode ${p}`)
-            continue
-        }
-        await out.write(`audio/${dir}/${base}.wav`, wav)
-        files++
-        bytes += wav.length
-    }
-    opts.progress?.(tasks.length, tasks.length, 'audio')
-    return { files, bytes }
 }

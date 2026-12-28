@@ -2,7 +2,8 @@
 // archive reads (vfs.ts BlockBlob): DH2 additions, no CE counterpart. A memory folder stands in for OPFS.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { OpfsSink, readPacked, PACK_FILE } from '../js/import/opfs.js'
+import { OpfsSink, readPacked } from '../js/import/opfs.js'
+import { inOrder } from '../js/import/convert.js'
 import { BlockBlob } from '../js/import/vfs.js'
 
 class MemoryDir {
@@ -42,28 +43,67 @@ const bytes = (...n) => new Uint8Array(n)
 test('packed files come back whole, an empty one and one written again included', async () => {
     const root = new MemoryDir()
     const sink = new OpfsSink(root)
-    await sink.pack('data/Scripts/A.int', bytes(1, 2, 3))
-    await sink.pack('data/text/empty.msg', bytes())
-    await sink.pack('data/data/b.txt', bytes(4, 5))
-    await sink.pack('data/data/c.txt', bytes(6))
+    await sink.write('data/Scripts/A.int', bytes(1, 2, 3))
+    await sink.write('data/text/empty.msg', bytes())
+    await sink.write('data/data/b.txt', bytes(4, 5))
+    await sink.write('data/data/c.txt', bytes(6))
     await sink.write('data/data/b.txt', bytes(7)) // a later stage's own file wins
     await sink.finish()
     const packed = await readPacked(root, (p) => p.startsWith('data/'))
     assert.deepEqual([...packed].sort(), [
+        ['data/data/b.txt', bytes(7)],
         ['data/data/c.txt', bytes(6)],
         ['data/scripts/a.int', bytes(1, 2, 3)],
         ['data/text/empty.msg', bytes()],
     ])
-    assert.equal(sink.files, 6) // with pack.json
+    assert.equal(sink.files, 5)
 })
 
-test('an import without a pack: nothing packed, no pack file', async () => {
+test('files far apart in the pack are read apart, and only the wanted ones', async () => {
     const root = new MemoryDir()
     const sink = new OpfsSink(root)
-    await sink.write('art/a.png', bytes(1))
+    await sink.write('a/1', bytes(1))
+    await sink.write('b/big', new Uint8Array(200000))
+    await sink.write('a/2', 'x')
     await sink.finish()
-    assert.equal(root.entries.has(PACK_FILE), false)
-    assert.equal((await readPacked(root, () => true)).size, 0)
+    const packed = await readPacked(root, (p) => p.startsWith('a/'))
+    assert.deepEqual([...packed].sort(), [
+        ['a/1', bytes(1)],
+        ['a/2', bytes(120)],
+    ])
+})
+
+test('an import without a pack: nothing packed', async () => {
+    assert.equal((await readPacked(new MemoryDir(), () => true)).size, 0)
+})
+
+test('inOrder: at most `ahead` at once, results in order, an error comes through', async () => {
+    let running = 0
+    let most = 0
+    const got = []
+    const work = async (n) => {
+        most = Math.max(most, ++running)
+        await new Promise((r) => setTimeout(r, 12 - n))
+        running--
+        return n * 2
+    }
+    await inOrder([1, 2, 3, 4, 5, 6, 7], 3, work, (r, item, i) => void got.push([r, item, i]))
+    assert.deepEqual(
+        got,
+        [1, 2, 3, 4, 5, 6, 7].map((n, i) => [n * 2, n, i]),
+    )
+    assert.equal(most, 3)
+    await assert.rejects(
+        inOrder(
+            [1, 2],
+            2,
+            async (n) => {
+                if (n === 2) throw new Error('two')
+            },
+            () => {},
+        ),
+        /two/,
+    )
 })
 
 test('BlockBlob reads what the blob holds: in a block, across blocks, at the end', async () => {

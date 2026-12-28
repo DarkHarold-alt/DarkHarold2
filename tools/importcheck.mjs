@@ -135,7 +135,7 @@ async function setup() {
     } else {
         stages = requiredStages(game)
         if (!flags.noAudio && fs.existsSync(path.join(reference, 'audio'))) {
-            stages.push(...'export_audio') // the pipeline's movies are WebM, its speech MP3
+            stages.push('export_audio') // the pipeline's movies are WebM, its speech MP3
         }
     }
 }

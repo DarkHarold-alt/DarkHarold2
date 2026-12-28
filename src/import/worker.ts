@@ -2,8 +2,9 @@
 // (import.html → page.ts posts the Files; the page stays responsive meanwhile).
 
 import { ImportGame, runImport, mountSources } from './importer.js'
+import { makeConverter } from './pool.js'
 import { BlockBlob } from './vfs.js'
-import { clearImport, IMPORT_MANIFEST, ImportManifest, importRoot, OpfsSink } from './opfs.js'
+import { clearImport, IMPORT_MANIFEST, ImportManifest, importRoot, OpfsSink, writeFile } from './opfs.js'
 
 export interface StartMessage {
     type: 'start'
@@ -29,6 +30,7 @@ self.onmessage = async (event: MessageEvent<StartMessage>) => {
     if (msg.type !== 'start') {
         return
     }
+    const converter = makeConverter()
     try {
         const t0 = performance.now()
         // only this game's import is replaced: DH2's, DH1's and the demo's live side by side
@@ -52,6 +54,7 @@ self.onmessage = async (event: MessageEvent<StartMessage>) => {
             speech: msg.speech,
             movies: msg.movies,
             maps: msg.maps,
+            converter,
             log: (line) => post({ type: 'log', line }),
             progress: (stage, done, total, label) => {
                 const now = performance.now()
@@ -71,10 +74,12 @@ self.onmessage = async (event: MessageEvent<StartMessage>) => {
             bytes: sink.bytes,
         }
         // last: the service worker serves the import only once its manifest is there
-        await sink.write(IMPORT_MANIFEST, JSON.stringify(manifest, null, 1))
+        await writeFile(root, IMPORT_MANIFEST, JSON.stringify(manifest, null, 1))
         post({ type: 'log', line: `total ${((performance.now() - t0) / 1000).toFixed(1)} s` })
         post({ type: 'done', manifest })
     } catch (e) {
         post({ type: 'error', message: e instanceof Error ? `${e.message}\n${e.stack}` : String(e) })
+    } finally {
+        converter.close?.()
     }
 }
