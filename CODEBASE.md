@@ -167,6 +167,7 @@ Three-file split — understand this before touching any opcode:
 |------|---------|------------------------|
 | `src/vm.ts` | `ScriptVM` class + `opMap`: low-level bytecode decoder (stack ops, arithmetic, jumps, 319 lines) | `scripts.cc` (VM core) |
 | `src/vmBridge.ts` | `bridgeOpMap`: maps ~118 bytecode opcode values to `Script` methods via `bridged(procName, argc)` factory (245 lines) | `scripts.cc` (opcode table) |
+| `src/scriptExports.ts` | The names of the scripts' exported variables, found in any case, for both script backends | `export.cc findVar` |
 | `src/scriptProcs.ts` | SCRIPT_PROC_* numbers (`script_action`) and the intrinsics that end a procedure on its own `self_obj`, shared by both script backends | `scripts.cc gScriptProcNames`, `interpreter_extra.cc` |
 | `src/scripting.ts` | `Script` class (fields, `_serialize`), script loading, GVAR/LVAR/MVAR access, TimedEvent system, map entry; the opcode methods are in `scripting/opcodes/<category>.ts` (core, metarule, critter, inventory, objects, map, anim, dialogue, combat, sfall; fo1: the Fallout 1 meanings DH1 bridges, `vmBridge.ts F1_BRIDGE_OPS`), installed on the prototype by `classParts.ts`; the object-event entry points (talk, use, damage, …) and the dialogue runtime in `scripting/events.ts` (1421 lines; split 2026-10-28, code_quality Q16) | `scripts.cc`, `script_list.cc` |
 | `src/sfallArrays.ts` | sfall arrays (list / associative, temporary arrays freed per game tick) for the Unofficial Patch's scripts ([wiki/upu_support.md](wiki/upu_support.md)) | `sfall_arrays.cc`, `sfall_lists.cc` |

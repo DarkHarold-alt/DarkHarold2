@@ -13,6 +13,7 @@
 
 import { f1StartDispatchProcs, scriptProcNumber, STOPS_PROC_ON_SELF } from '../scriptProcs.js'
 import { isDh1 } from '../gameProfile.js'
+import { exportName, resolveExport } from '../scriptExports.js'
 import { LUA_PRELUDE } from './prelude.js'
 import { dbg, dbgWarn } from '../logger.js'
 
@@ -129,10 +130,15 @@ export async function initLuaRuntime(wasmUri = 'lib/wasmoon/glue.wasm', factory?
     lua.global.set('__host_var', (script: LuaHostScript, name: string) => sslValue(readBuiltin!(script, name)))
     // CE exported variables live on the map script (vmBridge.ts op_fetch_external)
     lua.global.set('__host_get_ext', (script: LuaHostScript, name: string) =>
-        sslValue((script._mapScript ?? script)[name]),
+        sslValue((script._mapScript ?? script)[resolveExport(script._mapScript ?? script, name)]),
     )
     lua.global.set('__host_set_ext', (script: LuaHostScript, name: string, v: any) => {
-        ;(script._mapScript ?? script)[name] = v
+        const map = script._mapScript ?? script
+        map[resolveExport(map, name)] = v
+    })
+    lua.global.set('__host_export', (script: LuaHostScript, name: string, v: unknown) => {
+        const map = script._mapScript ?? script
+        map[exportName(map, name)] = v
     })
     lua.global.set('__host_option', (script: LuaHostScript, kind: string, option: number, ...args: any[]) => {
         const id = scriptIds.get(script)!

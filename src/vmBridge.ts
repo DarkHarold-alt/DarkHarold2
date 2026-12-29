@@ -23,7 +23,8 @@ import { f1StartDispatchProcs, scriptProcNumber, STOPS_PROC_ON_SELF } from './sc
 import { opMap, ScriptVM } from './vm.js'
 import * as GameTime from './gametime.js'
 import { BuiltinVarReader, setBuiltinVarReader, sslValue } from './lua/luaRuntime.js'
-import { isDh1 } from './gameProfile.js'
+import { exportName, resolveExport } from './scriptExports.js'
+import { game, isDh1 } from './gameProfile.js'
 
 // Bridge between Scripting API and the Scripting VM
 
@@ -100,6 +101,14 @@ function builtin(name: string) {
     }
 }
 
+/** The procedure of a dialogue option (its number, or its name) as a function. */
+function optionTarget(vm: GameScriptVM, target: number | string): () => void {
+    const name = typeof target === 'string' ? target : vm.intfile.proceduresTable[target].name
+    return () => {
+        vm.call(name)
+    }
+}
+
 let bridgeOpMap: { [opcode: number]: (this: GameScriptVM) => void } = {
     0x80bf: builtin('dude_obj'),
     0x80bc: builtin('self_obj'),
@@ -117,14 +126,17 @@ let bridgeOpMap: { [opcode: number]: (this: GameScriptVM) => void } = {
     0x80f7: builtin('fixed_param'),
 
     0x8016: function () {
-        this.mapScript()[this.pop()] = 0
+        const map = this.mapScript()
+        map[exportName(map, this.pop())] = 0
     }, // op_export_var
     0x8015: function () {
         const name = varName.call(this, this.pop())
-        this.mapScript()[name] = this.popRaw()
+        const map = this.mapScript()
+        map[resolveExport(map, name)] = this.popRaw()
     }, // op_store_external
     0x8014: function () {
-        this.push(this.mapScript()[varName.call(this, this.pop())])
+        const map = this.mapScript()
+        this.push(map[resolveExport(map, varName.call(this, this.pop()))])
     }, // op_fetch_external
 
     0x80b9: bridged('script_overrides', 0, false),
@@ -441,11 +453,7 @@ let bridgeOpMap: { [opcode: number]: (this: GameScriptVM) => void } = {
         const target = this.pop()
         const msgId = this.pop()
         const msgList = this.pop()
-        const targetProc = typeof target === 'string' ? target : this.intfile.proceduresTable[target].name
-        const targetFn = () => {
-            this.call(targetProc)
-        }
-        this.scriptObj.gsay_option(msgList, msgId, targetFn, reaction)
+        this.scriptObj.gsay_option(msgList, msgId, optionTarget(this, target), reaction)
     },
 
     //,0x8121: bridged("giq_option", 5) // TODO: wrap this so that target becomes a function
@@ -483,10 +491,44 @@ const F1_BRIDGE_OPS: { [opcode: number]: (this: GameScriptVM) => void } = {
     0x80e5: bridged('barter_offer', 3, false),
     0x80e6: bridged('barter_asking', 3, false),
     0x8109: bridged('town_map', 0, false),
+    // The interpreter library's own dialogue (fallout1-ce int/intlib.cc op_saystart, op_sayend,
+    // op_sayreply, op_sayoption, op_saymessage; its int/dialog.cc is unfinished): ten scripts of the
+    // 1997 demo talk through it. Run as the game dialogue, exactly as tools/int2lua.py SAY_TRANSLATED
+    // writes them in Lua (wiki/dh1_plan.md "DH1 demo"). A browser import has only the .int files.
+    0x804d: bridgeOpMap[0x811d], // sayEnd -> gsay_end
+    0x804e: bridgeOpMap[0x811c], // sayStart -> gsay_start
+    0x8052: function () {
+        // sayReply(name, text) -> gsay_reply(0, text)
+        const text = this.pop()
+        this.pop()
+        this.scriptObj.gsay_reply(0, text)
+    },
+    0x8053: function () {
+        // sayOption(text, proc) -> gsay_option(0, text, proc, 50); "" -> an option of message list -1
+        const target = optionTarget(this, this.pop())
+        const text = this.pop()
+        if (text === '') {
+            this.scriptObj.gsay_option(-1, 0, target, 50)
+        } else {
+            this.scriptObj.gsay_option(0, text, target, 50)
+        }
+    },
+    0x8054: function () {
+        // sayMessage(title, text) -> gsay_message(0, text, 50)
+        const text = this.pop()
+        this.pop()
+        this.scriptObj.gsay_message(0, text, 50)
+    },
+}
+
+// The 1997 demo's compiler knew critter_damage with two arguments, without the damage type
+// (democomp.int; tools/int2lua.py DEMO_INTRINSICS): critter_dmg reads a missing one as type 0.
+const DEMO_BRIDGE_OPS: { [opcode: number]: (this: GameScriptVM) => void } = {
+    0x80ef: bridged('critter_dmg', 2, false),
 }
 
 // update VM opMap with our bridgeOpMap (the game is fixed for the page: gameProfile.ts)
-Object.assign(opMap, bridgeOpMap, isDh1() ? F1_BRIDGE_OPS : {})
+Object.assign(opMap, bridgeOpMap, isDh1() ? F1_BRIDGE_OPS : {}, game() === 'dh1demo' ? DEMO_BRIDGE_OPS : {})
 
 // define a game-oriented Script VM that has a ScriptProto instance (the caller makes it: this
 // module only imports the Script type, wiki/code_quality.md Q14)
