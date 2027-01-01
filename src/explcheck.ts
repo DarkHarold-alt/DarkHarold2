@@ -222,8 +222,10 @@ export function explTry(cases: ExplCase[]): ExplResult[] {
                     ;(window as unknown as { setTimeout: (f: () => void, ms?: number) => number }).setTimeout = () => 0
                     try {
                         ;(
-                            bomb as Obj & { explosionBlast(k: Obj, c: Point, e: number, a: number, b: number): void }
-                        ).explosionBlast(bomb, cpos, elev, c.min, c.max)
+                            bomb as Obj & {
+                                explosionBlast(k: Obj, source: Obj, c: Point, e: number, a: number, b: number): void
+                            }
+                        ).explosionBlast(bomb, bomb, cpos, elev, c.min, c.max)
                     } finally {
                         window.setTimeout = keepTimeout
                     }
