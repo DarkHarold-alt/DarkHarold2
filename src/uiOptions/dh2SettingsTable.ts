@@ -6,13 +6,15 @@
 // which stay in fallout2.cfg. Kept free of game imports (test/dh2Settings.test.mjs).
 
 import { Config } from '../config.js'
+import { OUTLINE_COLORS, outlineCss } from '../outlineColors.js'
 
-export type SettingGroup = 'Saves' | 'Controls' | 'Interface' | 'Graphics' | 'Gameplay' | 'World map'
+export type SettingGroup = 'Saves' | 'Controls' | 'Interface' | 'Graphics' | 'Combat' | 'Gameplay' | 'World map'
 export const SETTING_GROUPS: readonly SettingGroup[] = [
     'Saves',
     'Controls',
     'Interface',
     'Graphics',
+    'Combat',
     'Gameplay',
     'World map',
 ]
@@ -30,6 +32,8 @@ export interface Dh2Setting {
     /** [value, text] in the order a click goes through them */
     choices: readonly (readonly [string, string])[]
     get: () => string
+    /** the value's text in its own colour */
+    color?: (value: string) => string
     /** when it takes effect, if not at once */
     when?: string
     /** DH2 only: Fallout 1's world map (src/worldmap/fo1/) does not read it */
@@ -41,6 +45,7 @@ const ON_OFF = [
     ['1', 'On'],
     ['0', 'Off'],
 ] as const
+const COLORS = Object.keys(OUTLINE_COLORS).map((c) => [c, c[0].toUpperCase() + c.slice(1)] as const)
 const NEXT_MAP = 'From the next map on.'
 
 export const DH2_SETTINGS: readonly Dh2Setting[] = [
@@ -219,6 +224,16 @@ export const DH2_SETTINGS: readonly Dh2Setting[] = [
         get: () => flag(Config.ui.showFPS),
     },
     {
+        key: 'screen_buttons',
+        group: 'Interface',
+        label: 'Settings and Fullscreen buttons',
+        help: 'The two buttons at the top right of the screen. Off: use the keys, F2 for this menu and F5 for full screen.',
+        dh2: '1',
+        ce: '0',
+        choices: ON_OFF,
+        get: () => flag(Config.ui.screenButtons),
+    },
+    {
         key: 'menu_text',
         group: 'Interface',
         label: 'Main menu text',
@@ -315,29 +330,6 @@ export const DH2_SETTINGS: readonly Dh2Setting[] = [
         get: () => Config.engine.objectSort,
     },
     {
-        key: 'combat_outline',
-        group: 'Graphics',
-        label: 'Combat outlines',
-        help: 'DH2: hostile red, team green, neutral blue. Original: by line of fire and Perception.',
-        dh2: 'dh2',
-        ce: 'ce',
-        choices: [
-            ['dh2', 'DH2'],
-            ['ce', 'Original'],
-        ],
-        get: () => Config.ui.combatOutline,
-    },
-    {
-        key: 'outline_through_walls',
-        group: 'Graphics',
-        label: 'Outlines through walls',
-        help: 'With DH2 combat outlines: outlined critters show through walls as a tinted silhouette.',
-        dh2: '1',
-        ce: '0',
-        choices: ON_OFF,
-        get: () => flag(Config.ui.outlineThroughWalls),
-    },
-    {
         key: 'elevation_fade',
         group: 'Graphics',
         label: 'Fade between floors',
@@ -373,6 +365,120 @@ export const DH2_SETTINGS: readonly Dh2Setting[] = [
             ['ce', 'Arrive standing'],
         ],
         get: () => Config.ui.ladderDown,
+    },
+
+    // ── Combat ──
+    {
+        key: 'combat_start',
+        group: 'Combat',
+        label: 'Start of combat',
+        help: 'The first blow lands while the combat panel opens, or after it.',
+        dh2: 'dh2',
+        ce: 'ce',
+        choices: [
+            ['dh2', 'At once'],
+            ['ce', 'After the panel'],
+        ],
+        get: () => Config.engine.combatStart,
+    },
+    {
+        key: 'combat_outline',
+        group: 'Combat',
+        label: 'Who gets an outline',
+        help: 'DH2: everyone. Original: who is in your line of fire, dimmer who is near but hidden. When: Target Highlight in the Preferences.',
+        dh2: 'dh2',
+        ce: 'ce',
+        choices: [
+            ['dh2', 'DH2'],
+            ['ce', 'Original'],
+        ],
+        get: () => Config.ui.combatOutline,
+    },
+    {
+        key: 'outline_enemy',
+        group: 'Combat',
+        label: 'Enemies',
+        help: 'The colour of hostile critters.',
+        dh2: 'red',
+        ce: 'ce',
+        choices: [['ce', 'Original'], ...COLORS],
+        get: () => Config.ui.outlineEnemy,
+        color: (v) => outlineCss(v),
+    },
+    {
+        key: 'outline_neutral',
+        group: 'Combat',
+        label: 'Neutrals',
+        help: 'The colour of critters that are not hostile. The original has none for them.',
+        dh2: 'blue',
+        ce: 'blue',
+        choices: COLORS,
+        get: () => Config.ui.outlineNeutral,
+        color: (v) => outlineCss(v),
+    },
+    {
+        key: 'outline_ally',
+        group: 'Combat',
+        label: 'Allies',
+        help: 'The colour of your companions.',
+        dh2: 'green',
+        ce: 'ce',
+        choices: [['ce', 'Original'], ...COLORS],
+        get: () => Config.ui.outlineAlly,
+        color: (v) => outlineCss(v, true),
+    },
+    {
+        key: 'outline_fill',
+        group: 'Combat',
+        label: 'Colour over the sprite',
+        help: 'How strongly the colour covers the figure. Off: only the outline, as in the original.',
+        dh2: '35',
+        ce: '0',
+        choices: [
+            ['0', 'Off'],
+            ['10', '10 %'],
+            ['20', '20 %'],
+            ['35', '35 %'],
+            ['50', '50 %'],
+            ['75', '75 %'],
+        ],
+        get: () => String(Math.round(Config.ui.outlineFillAlpha * 100)),
+    },
+    {
+        key: 'outline_through_walls',
+        group: 'Combat',
+        label: 'Sprite through walls',
+        help: 'Behind a wall you see the whole figure in its colour. Off: only its outline, as in the original.',
+        dh2: '1',
+        ce: '0',
+        choices: ON_OFF,
+        get: () => flag(Config.ui.outlineThroughWalls),
+    },
+    {
+        key: 'outline_border',
+        group: 'Combat',
+        label: 'Outline strength',
+        help: 'How solid the line around the figure is.',
+        dh2: '50',
+        ce: '100',
+        choices: [
+            ['0', 'Off'],
+            ['25', '25 %'],
+            ['50', '50 %'],
+            ['75', '75 %'],
+            ['100', '100 %'],
+        ],
+        get: () => String(Math.round(Config.ui.outlineBorderAlpha * 100)),
+    },
+    {
+        key: 'outline_shimmer',
+        group: 'Combat',
+        label: 'Flickering outline',
+        help: 'The outline flickers like fire, as in the original. Off: one steady colour.',
+        dh2: '1',
+        ce: '1',
+        choices: ON_OFF,
+        get: () => flag(Config.ui.outlineShimmer),
     },
 
     // ── Gameplay ──
@@ -413,19 +519,6 @@ export const DH2_SETTINGS: readonly Dh2Setting[] = [
             ['yaam', 'YAAM'],
         ],
         get: () => ({ 0: 'vanilla', 1: 'glovz', 2: 'glovz_tweak', 5: 'yaam' })[Config.combat.damageCalculationType],
-    },
-    {
-        key: 'combat_start',
-        group: 'Gameplay',
-        label: 'Start of combat',
-        help: 'The first blow lands while the combat panel opens, or after it.',
-        dh2: 'dh2',
-        ce: 'ce',
-        choices: [
-            ['dh2', 'At once'],
-            ['ce', 'After the panel'],
-        ],
-        get: () => Config.engine.combatStart,
     },
     {
         key: 'party_placement',

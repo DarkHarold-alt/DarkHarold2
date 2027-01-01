@@ -34,6 +34,7 @@ import { UIMode } from './uiMode.js'
 import { objUseItemOn } from './useItemOn.js'
 import { assetUrl, initModAssets, mergeModJSON, overrideStylesheets, setArtVersion } from './modAssets.js'
 import { gamePath, isDh1 } from './gameProfile.js'
+import { installScreenButtons, updateScreenButtons } from './screenButtons.js'
 import { loadDh2Settings, loadFallout2Cfg, loadModsOrder, loadPreferences, parseModList } from './uiOptions.js'
 import { installRuleTables } from './rules/install.js'
 import { showSplash } from './splash.js'
@@ -258,26 +259,6 @@ window.onload = async function () {
         }, 80)
     })
 
-    // Fullscreen API toggle — delegated from a button in the DOM. We go
-    // fullscreen on the whole document so the canvas (which fills the
-    // viewport) expands to the screen edges. The browser fires a resize
-    // event on entry/exit, so applyViewportSize() runs automatically.
-    const fullscreenBtn = document.getElementById('fullscreenBtn') as HTMLButtonElement | null
-    if (fullscreenBtn) {
-        fullscreenBtn.addEventListener('click', () => {
-            if (document.fullscreenElement) {
-                document.exitFullscreen().catch(() => {})
-            } else {
-                document.documentElement.requestFullscreen().catch(() => {})
-            }
-        })
-        document.addEventListener('fullscreenchange', () => {
-            fullscreenBtn.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen'
-            // [dh2] fullscreen_exit_button=0: no button in fullscreen (Esc leaves it)
-            fullscreenBtn.style.display = document.fullscreenElement && !Config.ui.fullscreenExitButton ? 'none' : ''
-        })
-    }
-
     // --- Mouse-wheel zoom ---
     //
     // Scrolling the wheel zooms the world in/out centered on the mouse
@@ -369,6 +350,7 @@ window.onload = async function () {
     loadModsOrder()
     loadFallout2Cfg(cfgFile)
     loadDh2Settings() // the settings menu's changes (F2) on top of the file
+    updateScreenButtons()
     installRuleTables() // the [dh1] rule sets' tables (src/rules/install.ts)
     loadPreferences()
     // play.html#script_backend=lua (or =vm) overrides fallout2.cfg for this page load; the
@@ -513,6 +495,10 @@ window.onload = async function () {
     }
 }
 
+// The Settings (F2) and Fullscreen (F5) buttons and the fullscreen key; before the input handlers, as F5
+// is load game to them. Fullscreen is for the whole document, so the canvas (which fills the viewport)
+// expands to the screen edges; the browser fires a resize event, so applyViewportSize() runs.
+installScreenButtons()
 installInputHandlers()
 
 heart.update = tickGame

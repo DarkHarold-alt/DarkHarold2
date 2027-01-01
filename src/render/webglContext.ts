@@ -89,6 +89,9 @@ export class WebGLRenderer extends Renderer {
     uOutlineColor: WebGLUniformLocation | null = null
     uOutlineAlpha: WebGLUniformLocation | null = null
     uOutlineShift: WebGLUniformLocation | null = null
+    uOutlineBands: WebGLUniformLocation | null = null
+    uOutlineBandRows: WebGLUniformLocation | null = null
+    uOutlinePalette: WebGLUniformLocation | null = null
     uCellTexel: WebGLUniformLocation | null = null // u_cellTexel (outline modes)
     uObjectBaseY: WebGLUniformLocation | null = null
     uObjectBaseX: WebGLUniformLocation | null = null // 'flat' mode: fixed tile-centre X; <0 = per-fragment
@@ -537,6 +540,9 @@ export class WebGLRenderer extends Renderer {
         this.uOutlineColor = gl.getUniformLocation(this.tileShader, 'u_outlineColor')
         this.uOutlineAlpha = gl.getUniformLocation(this.tileShader, 'u_outlineAlpha')
         this.uOutlineShift = gl.getUniformLocation(this.tileShader, 'u_outlineShift')
+        this.uOutlineBands = gl.getUniformLocation(this.tileShader, 'u_outlineBands')
+        this.uOutlineBandRows = gl.getUniformLocation(this.tileShader, 'u_outlineBandRows')
+        this.uOutlinePalette = gl.getUniformLocation(this.tileShader, 'u_outlinePalette')
         this.uCellTexel = gl.getUniformLocation(this.tileShader, 'u_cellTexel')
         if (this.uOutlineMode) {
             gl.uniform1i(this.uOutlineMode, 0)

@@ -11,6 +11,7 @@
 //   __host_var(script, name)          a built-in variable (self_obj, dude_obj, ...)
 //   __host_get_ext(script, name)      an exported variable of the map script
 //   __host_set_ext(script, name, v)
+//   __host_export(script, name, v)    the map script exports a variable (scriptExports.ts)
 //   __host_option(script, kind, fn, ...)  gsay_option / giq_option with a Lua target
 //   __host_log(level, text)
 //   __host_stopped(script)           true when the last intrinsic ended the procedure
@@ -18,6 +19,8 @@
 export const LUA_PRELUDE = String.raw`
 local host_call, host_var = __host_call, __host_var
 local host_get_ext, host_set_ext = __host_get_ext, __host_set_ext
+local host_export = __host_export
+__host_export = nil
 local host_option, host_log, host_stopped = __host_option, __host_log, __host_stopped
 __host_call, __host_var, __host_get_ext, __host_set_ext, __host_option, __host_log, __host_stopped = nil
 
@@ -220,7 +223,7 @@ local function new_env(id, script, name)
         end,
         export = function(n, v)
             imports[n] = true
-            host_set_ext(script, n, v == nil and 0 or v)
+            host_export(script, n, v == nil and 0 or v)
         end,
         entry = function(n) rawset(env, "__entry", n) end,
         -- the VM's own versions (vmBridge.ts): roll_dice is CE's predefined

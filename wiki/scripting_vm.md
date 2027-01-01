@@ -544,7 +544,7 @@ Opcode numbers are CE's `interpreter.h` `OPCODE_*` values.
 | `0x800C` / `0x800D` | a_to_d / d_to_a | move between data and return stack |
 | `0x8010` | exit_program | halt |
 | `0x8012` / `0x8013` | fetch / store global | `dataStack[svarBase + n]` |
-| `0x8014` / `0x8015` / `0x8016` | fetch / store external, export_var | map-script exported vars (`vmBridge.ts`) |
+| `0x8014` / `0x8015` / `0x8016` | fetch / store external, export_var | map-script exported vars (`vmBridge.ts`), found in any case (`scriptExports.ts`, CE `export.cc findVar`) |
 | `0x8019` / `0x801A` / `0x801B` / `0x801C` | swapa / pop / dup / pop_return | |
 | `0x8027` / `0x8028` | check arg count / lookup proc by name | |
 | `0x8029` / `0x802A` / `0x802B` / `0x802C` | pop_base / pop_to_base / push_base / set_global | frame handling |

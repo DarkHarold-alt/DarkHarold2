@@ -90,6 +90,7 @@ export async function combatAnimTry(cases: CombatAnimCase[]): Promise<CombatAnim
         hasSfx: audio.hasSfx,
         violence: Config.combat.violenceLevel,
         timeout: Config.engine.corpseTimeout,
+        standOffset: Config.engine.standOffset,
         combat: world.combat,
         inCombat: world.inCombat,
     }
@@ -107,6 +108,8 @@ export async function combatAnimTry(cases: CombatAnimCase[]): Promise<CombatAnim
     audio.playSfxByName = hear
     audio.hasSfx = () => true
     Config.engine.corpseTimeout = 0
+    // CE's stand offsets are the reference; DH2's default keeps others ([dh2] stand_offset, known_bugs CA391)
+    Config.engine.standOffset = 'ce'
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
     const blocked = (t: { x: number; y: number }, self: Critter) =>
         t.x < 0 || t.y < 0 || t.x >= 200 || t.y >= 200 || !!gMap.blockingObjectAt(toTileNum(t), elev, 0, self)
@@ -357,6 +360,7 @@ export async function combatAnimTry(cases: CombatAnimCase[]): Promise<CombatAnim
         audio.hasSfx = keep.hasSfx
         Config.combat.violenceLevel = keep.violence
         Config.engine.corpseTimeout = keep.timeout
+        Config.engine.standOffset = keep.standOffset
         world.combat = keep.combat
         world.inCombat = keep.inCombat
     }

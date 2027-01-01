@@ -278,7 +278,7 @@ Debug and engine toggles (`Config.ui.show*`, `Config.engine.*`, `Config.scriptin
 
 `F2` on the map (also on your turn in combat) or in the main menu opens the DH2 settings menu (`src/uiSettingsMenu.ts`;
 CE has none): the `[dh2]` switches a player may want to change, in the groups Saves, Controls, Interface, Graphics,
-Gameplay and World map, each marked DH2 or CE. A click on a value goes to the next one. The same menu serves DH1 and the
+Combat, Gameplay and World map, each marked DH2 or CE. A click on a value goes to the next one. The same menu serves DH1 and the
 demo, without the World map group (Fallout 1's world map does not read those switches).
 
 - Entries: `src/uiOptions/dh2SettingsTable.ts` (key, texts, DH2 and CE value, choices). Every `CE_PROFILE` switch
@@ -292,10 +292,20 @@ demo, without the World map group (Fallout 1's world map does not read those swi
 - `record_actions` off ends the running recording at once: the next save has no recording and no history. Saves made
   before keep theirs until they are saved over. On: a recording starts at the next load or NEW GAME.
 - A switch changed in the middle of a recording is not part of it: a replay runs with the settings of the moment.
+- EXPORT saves every setting of the menu as `dh2_settings.cfg` (DH1: `dh2_settings-dh1.cfg`), a `[dh2]` section that can
+  also be pasted into `fallout2.cfg`. IMPORT takes such a file or a whole `fallout2.cfg` (`profile=ce` counts): only the
+  menu's keys, applied and stored like clicks; keys the file leaves out stay, wrong values are named.
+- The Combat page has the look of the outlines (wiki/rendering.md "Combat Outline Effect"): `combat_outline` (who gets
+  one), `outline_enemy` / `outline_neutral` / `outline_ally` (red, orange, yellow, green, cyan, blue, purple, white;
+  enemy and ally also `ce`), `outline_fill` (0-100 %, CE 0), `outline_through_walls`, `outline_border` (0-100 %, CE 100),
+  `outline_shimmer`; and `combat_start`. When outlines show at all is CE's Target Highlight preference.
+- The Settings (F2) button beside the Fullscreen (F5) button at the top right opens the menu too, where `F2` does.
+  `screen_buttons=0` hides both; the keys still work. `[keys] dh2_fullscreen=f9` moves the fullscreen key and gives
+  `F5` back to load game (else on `Shift+F5`).
 - `F2` is CE's volume down, now on `Shift+F2`. `[keys] dh2_settings=f9` moves the menu and gives `F2` back to the
   volume. `drag_settings=0` fixes the window's place.
 
-Unit test: `test/dh2Settings.test.mjs`. <!-- audited: 2026-12-26 -->
+Unit test: `test/dh2Settings.test.mjs`. <!-- audited: 2026-12-28 -->
 
 ### 4.4 URL Query Parameter
 

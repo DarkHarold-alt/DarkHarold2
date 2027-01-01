@@ -75,11 +75,17 @@ html, body {
   overflow: hidden;
 }
 
-#fullscreenBtn {
+#screenButtons {
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 1000;
+  z-index: 1001; /* over the main menu */
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+#screenButtons button {
   padding: 4px 10px;
   background: rgba(0, 0, 0, 0.55);
   color: #d4c78a;
@@ -90,7 +96,7 @@ html, body {
   pointer-events: auto;
 }
 
-#fullscreenBtn:hover {
+#screenButtons button:hover {
   background: rgba(50, 40, 20, 0.75);
 }
 

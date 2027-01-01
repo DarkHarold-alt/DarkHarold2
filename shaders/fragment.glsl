@@ -105,9 +105,7 @@ uniform sampler2D u_eggTex;        // texture unit 6
 // why they show through occluding geometry. u_outlineMode bypasses lighting
 // and the egg/alpha logic entirely — when set, this draw is purely a colored
 // silhouette stamp (see webglDraw.ts renderOutlinePass), not a normal sprite.
-// CE also cycles through a few palette shades down the sprite height for a
-// "shimmer" look (5 shades for hostile, 4 for friendly); DH2 uses one flat
-// color per outline type as a deliberate simplification (see wiki/rendering.md).
+// CE's shimmer (bands of cycling palette entries down the sprite): outlineBandColor.
 uniform int u_outlineMode;
 uniform vec3 u_outlineColor;
 uniform float u_outlineAlpha; // separate fill-alpha vs border-alpha draws share this; set per-draw in webglDraw.ts
@@ -116,6 +114,12 @@ uniform float u_outlineAlpha; // separate fill-alpha vs border-alpha draws share
 // border pixel when the shifted sprite is opaque there and the unshifted sprite is not.
 // u_outlineShift = that one-pixel shift in frame UV (dx / frameWidth, dy / frameHeight).
 uniform vec2 u_outlineShift;
+// CE objectDrawOutline's colour bands: every u_outlineBandRows rows of the frame the next of
+// u_outlineBands palette entries from u_outlinePalette on, which colorCycleTicker turns. 0 bands =
+// flat u_outlineColor; palette 0 = shades of u_outlineColor in fire_fast's rhythm (DH2's own colours).
+uniform int u_outlineBands;
+uniform float u_outlineBandRows;
+uniform int u_outlinePalette;
 // One source pixel of the frame cell in frame UV (1 / frameWidth, 1 / frameHeight), outline modes:
 // a fragment at the cell's very edge (u or v = 0 / 1, often at a fractional zoom) sampled the
 // neighbouring frame of the sprite sheet — two stray vertical lines in outline green (CA132).
@@ -349,6 +353,17 @@ vec3 cycleColor(int palIdx, float t) {
     return vec3(red, 0.0, 0.0);
 }
 
+// The outline colour for the sprite row the border pixel belongs to. CE steps the colour before it
+// draws row 0 (y % v44 == 0), so the first band is the second entry.
+vec3 outlineBandColor(float v) {
+    if (u_outlineBands == 0) return u_outlineColor;
+    float row = floor(v / u_cellTexel.y);
+    int band = int(mod(floor(row / u_outlineBandRows) + 1.0, float(u_outlineBands)) + 0.5);
+    if (u_outlinePalette > 0) return cycleColor(u_outlinePalette + band, u_cycleTime);
+    float shade = cycleColor(243 + band, u_cycleTime).r * (255.0 / 176.0); // 0.39 .. 1
+    return u_outlineColor * shade;
+}
+
 void main() {
     vec2 coord = v_texCoord;
     coord.x = (coord.x + u_frame) / u_numFrames;
@@ -371,7 +386,7 @@ void main() {
             own = texture2D(u_image, vec2((n.x + u_frame) / u_numFrames, (n.y + u_row) / u_numRows)).a;
         }
         bool edge = inCell(v_texCoord) && texel.a > 0.5 && own <= 0.5;
-        gl_FragColor = vec4(u_outlineColor, edge ? u_outlineAlpha : 0.0);
+        gl_FragColor = vec4(outlineBandColor(v_texCoord.y), edge ? u_outlineAlpha : 0.0);
         return;
     }
 
