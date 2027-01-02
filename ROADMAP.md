@@ -1,4 +1,4 @@
-# Roadmap to 95%
+# Roadmap
 
 Ordered by impact and dependency. Each phase is a coherent chunk of work that
 unlocks the next. Phases 1–3 are pure connectivity — the engine infrastructure
@@ -32,7 +32,7 @@ coherent block. Phase 9 collects all remaining tractable gaps across subsystems
 Work completed since the roadmap was written to support ongoing development. Not
 game features, but prerequisites for reliable iteration.
 
-- ✅ **Wiki Layer** (`wiki/` directory) — 38 audited docs covering all major systems
+- ✅ **Wiki Layer** (`wiki/` directory) — audited docs covering all major systems
   with CE citations and DH2 gap inventories. Lookup order: wiki/ → CE source → ask.
 - ✅ **CODEBASE.md** — post-audit source map with Known Gaps inventory; maintained
   in CLAUDE.md via the CODEBASE.md Maintenance rule.

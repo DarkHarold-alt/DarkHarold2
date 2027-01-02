@@ -27,5 +27,7 @@ jobs:
               run: npm run format:check
             - name: ESLint ratchet (tools/eslintBaseline.json)
               run: npm run lint:ratchet
+            - name: CE sources the tests read (raw/README.md)
+              run: npm run fetch-ce
             - name: Unit tests (test/*.test.mjs; pretest rebuilds js/)
               run: npm test

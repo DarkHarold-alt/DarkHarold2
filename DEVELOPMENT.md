@@ -45,7 +45,7 @@ existing maintainers stay oriented; each section builds on the previous.
 | [`README.md`](README.md) | Install and start the game |
 | [`DEVELOPMENT.md`](DEVELOPMENT.md) | This file — completion status, project index, pipeline, checks, debugging |
 | [`CLAUDE.md`](CLAUDE.md) | AI-assistant instructions, research workflow, architecture rules, what NOT to implement |
-| [`ROADMAP.md`](ROADMAP.md) | Phased plan toward 95%; canonical completion estimate |
+| [`ROADMAP.md`](ROADMAP.md) | Phased plan; canonical completion estimate |
 
 ### 📐 Architecture & codebase
 
@@ -69,7 +69,6 @@ Pre-audited summaries of CE behaviour with DH2 gaps already identified. Trust th
 |---|---|---|
 | 1 | [`wiki/README.md`](wiki/README.md) | Wiki index and lookup-order rules |
 | 2 | [`wiki/CODEBASE_FOCE.md`](wiki/CODEBASE_FOCE.md) / [`wiki/CODEBASE_jsFO.md`](wiki/CODEBASE_jsFO.md) | Reference-source orientation |
-| 3 | [`wiki/CROSS_CHECK_NOTES.md`](wiki/CROSS_CHECK_NOTES.md) | Where DH2 disagrees with CE/jsFO and why |
 | 4 | [`wiki/known_bugs.md`](wiki/known_bugs.md) | **Canonical bug/feature tracker** — S/C/P/U/FA/RD/LE/IW/CI categories with fix status |
 | 5 | [`wiki/animation.md`](wiki/animation.md) | FRM format, atlas system, `artOffset` zero-jump model, FA-series known gaps |
 | 6 | [`wiki/failed_animation_offset_attempts.md`](wiki/failed_animation_offset_attempts.md) | Full post-mortem of pixel-drift fix attempts (Attempts 0–7) |
@@ -120,11 +119,9 @@ Pre-audited summaries of CE behaviour with DH2 gaps already identified. Trust th
 | 50a | [`wiki/CE_PARITY_AUDIT.md`](wiki/CE_PARITY_AUDIT.md) | 2026-10-24 function-by-function CE parity audit; per-subsystem tables in `wiki/ce_audit/` |
 | 51 | [`wiki/upu_support.md`](wiki/upu_support.md) | The Unofficial Patch (UPU) and mod folders: what UPU changes, how DH2 builds and loads it (`mods/<name>/`, sfall functions, global scripts, hooks), conflicts |
 | 51a | [`wiki/rp_fixes.md`](wiki/rp_fixes.md) | Restoration Project / Unofficial Patch: their engine fixes are sfall's; each sfall bug fix checked against CE and DH2 |
-| 52 | [`wiki/edit_history.md`](wiki/edit_history.md) | Sprint notes, newest first |
 | 53 | [`wiki/autocrawler.md`](wiki/autocrawler.md) | AutoCrawler: automated map / dialogue / combat test harness, URL auto-start, report format |
 | 54 | [`wiki/cleanup_audit.md`](wiki/cleanup_audit.md) | 2026-10-26 codebase hygiene audit: dead code, debug console (`play.html#dev`), stale docs; SAFE items fixed, RISKY items open |
 | 55 | [`wiki/code_quality.md`](wiki/code_quality.md) | Code quality vs modern standards (2026-10-27): type safety, import cycle, sync I/O, tests / CI, toolchain; phased fixing plan Q1–Q17 |
-| 56 | [`wiki/planning_archive.md`](wiki/planning_archive.md) | The early (spring 2026) planning documents, formerly `docs/planning/*.docx`, as text; superseded |
 | 57 | [`wiki/action_recorder.md`](wiki/action_recorder.md) | Action recorder (on by default), replays, save history, save sizes, save files, bug reports: user guide and file formats |
 | 59 | [`wiki/browser_import_plan.md`](wiki/browser_import_plan.md) | Browser import plan + prototype: the player's own .dat files converted in the browser into OPFS, served by a service worker (`import.html`); Pyodide vs TypeScript port, measured |
 | 58 | [`agent/README.md`](agent/README.md) | Agent interface (`window.dh2agent`): play the game from a script or an LLM agent, saves exported to disk |
@@ -135,7 +132,7 @@ Pre-audited summaries of CE behaviour with DH2 gaps already identified. Trust th
 | File | Purpose |
 |---|---|
 | [`wiki/known_bugs.md`](wiki/known_bugs.md) | Primary tracker — fix status per ID across all subsystems |
-| [`ROADMAP.md`](ROADMAP.md) | Phased plan (Phases 1–9) toward 95% with audit dates |
+| [`ROADMAP.md`](ROADMAP.md) | Phased plan (Phases 1–9) with audit dates |
 | Inline `// TODO` / `// FIXME` in `src/` | Source-level annotations |
 | [`CLAUDE.md`](CLAUDE.md) → "Intentionally Incomplete Systems" | Remaining deliberate approximations |
 
@@ -362,7 +359,7 @@ Checks (node.js 22 or later; GitHub Actions runs the first five on every push an
 | `npm run cycles` | the import cycles between modules; CI fails if the largest grows (`--max 73`) |
 | `npm run checks` | every `npm run *check` below in one go: tsc once, then each check, one summary (`--only a,b`, `--skip a,b`, `--verbose`); a check without the game data counts as skipped. Local, like parity |
 | `npm run lint:ratchet` | ESLint over `src/`; fails only if errors or warnings rise above `tools/eslintBaseline.json` (`-- --update` lowers it) |
-| `npm test` | unit tests (`test/*.test.mjs`, `node --test`) of formula code against values from fallout2-ce |
+| `npm test` | unit tests (`test/*.test.mjs`, `node --test`) of formula code against values from fallout2-ce; needs its sources: `npm run fetch-ce` once (`raw/README.md`) |
 | `npm run smoke` | boots `play.html?<map>` headless (artemple, klamall, denbus1) and fails on page errors; `SMOKE_SYNC_XHR=1` counts blocking requests; `SMOKE_IMPORT=1` boots from a browser import only (service worker + OPFS, `wiki/browser_import_plan.md`). Needs the game data |
 | `npm run storycrawl` | the AutoCrawler's story crawler on both script backends; fails unless VM = Lua (`--save` / `--compare` a stored run); `STORY_IMPORT=1` crawls from a browser import only (VM, fails on blocking requests the service worker misses). Needs the game data |
 | `npm run autocheck` | gameplay invariants headless: save/load round trip on every map, GVAR watcher during the story crawler (counters below 0), barter conservation (`agent/README.md`). Needs the game data |
@@ -384,7 +381,7 @@ Checks (node.js 22 or later; GitHub Actions runs the first five on every push an
 | `npm run reactcheck` | The engine's part of NPC reactions: `giq_option`'s INT + Smooth Talker test, the talking head's starting fidget from the speaker's reaction and its transition after an option, all combinations against CE `_op_giq_option`, `reactionTranslateValue` and `_talk_to_critter_reacts` (`wiki/autocrawler.md` §27). Needs the game data |
 | `npm run pathcheck` | Walking paths on random maps (the player or a critter, goals 1–25 hexes away, free or blocked, in and out of combat) against CE `animation.cc pathfinderFindPath` with `_obj_blocking_at` and `canUseDoor`, built from the map's objects: path or none, length, cost and route (`wiki/autocrawler.md` §28). Needs the game data |
 | `npm run invcheck` | Inventory weight, carry weight and taking an item (random inventories: ammo stacks, loaded weapons, bags with contents, power armor, hidden items, wielded / worn stacks; the dude with ST 1–10, Small Frame, Strong Back, or a proto critter) against CE `item.cc itemGetWeight` / `objectGetInventoryWeight` / `itemAttemptAdd` and `stat.cc` (carry weight, the overload AP penalty) (`wiki/autocrawler.md` §29). Needs the game data |
-| `npm run lightcheck` | The floor light on random maps — the map's own lights, then random light changes (distance 0–10, intensity 0 to 70 000) — tile by tile against CE `object.cc _obj_rebuild_all_light` / `_obj_adjust_light` (its v28 table, `_light_distance` and blocking switch read from the vendored CE source and run as written), and `objectGetLightIntensity` per critter (`wiki/autocrawler.md` §30). Needs the game data |
+| `npm run lightcheck` | The floor light on random maps — the map's own lights, then random light changes (distance 0–10, intensity 0 to 70 000) — tile by tile against CE `object.cc _obj_rebuild_all_light` / `_obj_adjust_light` (its v28 table, `_light_distance` and blocking switch read from the CE source and run as written), and `objectGetLightIntensity` per critter (`wiki/autocrawler.md` §30). Needs the game data |
 | `npm run statuscheck` | Knock-downs, knock-outs, lost turns and crippled arms (random flags, END, queued events, AP, weapons, defenders) against CE `combat.cc _set_new_results` / `_combat_standup` / `_combat_turn` / `_combat_check_bad_shot` and `critter.cc knockoutEventProcess` (`wiki/autocrawler.md` §31). Needs the game data |
 | `npm run critcheck` | Critical hits and failures on seeded RNG (defender kind, hit location, Better Criticals, weapon; attacker, Luck, weapon, ammo, rounds, the day) against CE `combat.cc attackComputeCriticalHit` / `attackComputeCriticalFailure`, with the critical tables, `criticalsInit`'s fixes and `_cf_table` read from the CE source (`wiki/autocrawler.md` §32). Needs the game data |
 | `npm run burstcheck` | Burst fire on seeded RNG against CE `combat.cc _compute_spray` (rolls, split of the rounds, the three lines) with `tile.cc`'s screen geometry ported (`wiki/autocrawler.md` §33). Needs the game data |

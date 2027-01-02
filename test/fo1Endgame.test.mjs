@@ -1,5 +1,5 @@
 // DH1's Fallout 1 ending (src/fo1/endgame.ts) and the scene wait before METARULE_SIGNAL_END_GAME
-// (src/sceneWait.ts). Expected values come from fallout1-ce (the vendored raw/fallout1-ce):
+// (src/sceneWait.ts). Expected values come from fallout1-ce (raw/fallout1-ce):
 // src/game/endgame.cc endgame_slideshow, src/game/game_vars.h, src/game/main.cc main_death_scene.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +10,7 @@ import { scenesIdle, trackScene } from '../js/sceneWait.js'
 const slides = (vars) => E.f1EndgameSlides((n) => vars[n] ?? 0).map((s) => `${s.art}:${s.voice}:${s.direction}`)
 
 test('game_vars.h: the GVAR numbers endgame_slideshow reads', () => {
-    // the enum's order, counted from the vendored header
+    // the enum's order, counted from the CE header
     const src = readFileSync(new URL('../raw/fallout1-ce/src/game/game_vars.h', import.meta.url), 'utf8')
     const body = src.slice(src.indexOf('typedef enum GameGlobalVar {'))
     const names = [...body.slice(0, body.indexOf('}')).matchAll(/^\s*(GVAR_\w+),/gm)].map((m) => m[1])

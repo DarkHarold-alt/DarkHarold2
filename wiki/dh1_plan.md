@@ -10,7 +10,7 @@ cites fallout2-ce.
 rules by default, and a `[dh1]` setting swaps them, as a whole or per system, for Fallout 2's
 (or for other rule sets later). The content (maps, scripts, protos, art) always stays Fallout 1's.
 
-Status (2026-12-14): Phase 0 done — fallout1-ce vendored as `raw/fallout1-ce`, the differences checked in
+Status (2026-12-14): Phase 0 done — fallout1-ce kept as `raw/fallout1-ce` (since 2027-01-02 fetched with `npm run fetch-ce`), the differences checked in
 [fallout1.md](fallout1.md). Phase 1 done — `tools/setup.py --game dh1` converts a Fallout 1 install
 into `games/dh1/`. Phase 2 (engine boot) done: `play.html#game=dh1` starts Fallout 1 from `games/dh1/`, main
 menu → premade → OVRINTRO → V13ENT at the vault door with F1's starting kit.
@@ -222,7 +222,7 @@ Open after Phase 3:
 
 - `src/worldmap/fo1/tables.ts`: worldmap.cc's compiled-in tables (WorldTerraTable, the encounter tables,
   city_location, cityXgvar, ElevXgvar, xlate_town_table, TownHotSpots, RandEnctNames, spcl_map_name, ...)
-  and worldmap_walkmask.cc's walk mask (run-length coded), generated from the vendored source.
+  and worldmap_walkmask.cc's walk mask (run-length coded), generated from the CE source.
 - `rules.ts` (Node-safe): CalcTimeAdder (Outdoorsman, Pathfinder), the travel line (world_move_step, with
   its quirk: a shallow line never reaches the target's row), the walk mask, the encounter roll (3d6 by
   the square's level, every travelled day), the special encounters (3d6 − 5 + LK + 2 · Explorer, once

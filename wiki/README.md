@@ -1,6 +1,6 @@
 # DarkHarold2 Wiki — Index
 
-Quick-lookup reference for all 38 game-system docs and 3 meta/audit docs. Each
+Quick-lookup reference for the game-system and meta / audit docs. Each
 entry is one to three sentences. For the live bug registry start with
 [known_bugs.md](known_bugs.md). For a map of the CE C++ codebase start with
 [CODEBASE_FOCE.md](CODEBASE_FOCE.md).
@@ -13,7 +13,10 @@ entry is one to three sentences. For the live bug registry start with
 |------|---------|
 | [CODEBASE_FOCE.md](CODEBASE_FOCE.md) | Navigational map of every `.cc`/`.h` file in fallout2-ce that is relevant to DH2. Use it to locate the authoritative C++ source for any system before reading or implementing. |
 | [CODEBASE_jsFO.md](CODEBASE_jsFO.md) | Navigational map of the jsFO project (plain ES6 browser Fallout engine). Secondary patterns reference only — jsFO is less complete than DH2 and not authoritative for game mechanics. |
-| [CROSS_CHECK_NOTES.md](CROSS_CHECK_NOTES.md) | Audit notes from a 2026-05-31 pass comparing three wiki docs against raw CE source. Records confirmed facts, known discrepancies, and open questions for `damage_formula.md`, `scripting_vm.md`, and `combat.md`. |
+| [fallout1.md](fallout1.md) | Every Fallout 1 vs Fallout 2 difference, fallout1-ce against fallout2-ce, and where DH2 handles it. |
+| [CE_PARITY_AUDIT.md](CE_PARITY_AUDIT.md) | Function-by-function comparison of DH2 with fallout2-ce (2026-10-24); the tables per subsystem are in `ce_audit/`. |
+
+The CE sources themselves are not in the repository: `npm run fetch-ce` ([raw/README.md](../raw/README.md)).
 
 ---
 
@@ -38,6 +41,7 @@ entry is one to three sentences. For the live bug registry start with
 | [perks_traits.md](perks_traits.md) | Complete perk and trait tables with CE `perk_defs.h` / `trait_defs.h` values, level requirements, and which modifiers DH2 implements vs stubs. |
 | [skill_checks.md](skill_checks.md) | CE `skill.cc` skill formula, `skillRoll` pass/fail mechanic, critical success/failure thresholds, tagged-skill bonus, and how DH2 `skillUse.ts` deviates (missing tagged-skill critical success). |
 | [status_effects.md](status_effects.md) | Drug use mechanics, addiction thresholds and withdrawal penalties, poison damage ticks, and radiation level/penalty system — all four drawn from CE `item.cc` / `queue.cc`. DH2 has stat fields but no active decay loops for any of these systems. |
+| [drugs.md](drugs.md) | Drugs, stacking, delayed effects and addiction, ported from CE `item.cc`. |
 
 ---
 
@@ -50,7 +54,7 @@ entry is one to three sentences. For the live bug registry start with
 | [autocrawler.md](autocrawler.md) | DH2 test tooling: the AutoCrawler (automated map / dialogue / combat crawls, URL auto-start, report JSON). Moved from the project root 2026-10-23. |
 | [lua_scripts.md](lua_scripts.md) | DH2 addition: `tools/int2lua.py` decompiles the `.int` scripts to Lua 5.4; the Lua backend (`src/lua/`, wasmoon) runs them with SSL semantics, coroutine dialogue and a per-script sandbox; `luadiff.html` checks them call for call against the VM. |
 | [lua_variable_names.md](lua_variable_names.md) | Generated review list (`tools/variable_review.py`): the Lua scripts' inferred variable names and the variables that stay numbers, with their sources |
-| [upu_support.md](upu_support.md) | The Unofficial Patch (UPU v34): what it changes, the 49 opcodes DH2 lacks for it, and the plan to support it (not implemented) |
+| [upu_support.md](upu_support.md) | The Unofficial Patch (UPU v34): what it changes, and how DH2 builds and loads it as a mod folder (implemented, not yet played through) |
 | [map_scripting.md](map_scripting.md) | Map-level script lifecycle (load, enter, exit, use, damage, spatial), NEVS named event system (`nevs.cc`), scripted elevation changes, and how `tools/fomap.py` extracts script headers into map JSON. |
 | [spatial_triggers.md](spatial_triggers.md) | CE `SCRIPT_TYPE_SPATIAL` trigger mechanics: tile/elevation encoding, `scriptsExecSpatialProc` dispatch, radius vs exact-tile matching, and DH2 `hitSpatialTrigger` implementation fidelity. |
 
@@ -65,6 +69,7 @@ entry is one to three sentences. For the live bug registry start with
 | [pathfinding.md](pathfinding.md) | CE `_make_path` / `pathfinderFindPath` algorithm (A* variant in `animation.cc`), movement costs, blocking flags. DH2 uses PathFinding.js — gaps include lacking CE's parity-dependent movement cost and critter-blocking logic. |
 | [time_clock.md](time_clock.md) | In-game time constants (tick = 10 seconds, 10 ticks/minute), `gameTimeGetTime`/`gameTimeSetTime`, day/night cycle, and DH2 `gametime.ts` fidelity including `TimedEvent` tick callbacks. |
 | [random_numbers.md](random_numbers.md) | CE `random.cc` LCG implementation, `randomBetween`/`randomRoll` usage, seeding behaviour, and why DH2's `Math.random()` replacement is functionally acceptable but not bit-identical. |
+| [car_system.md](car_system.md) | The car: world-map travel, fuel, parking and trunk, driven by the scripts as in CE. |
 
 ---
 
@@ -76,6 +81,10 @@ entry is one to three sentences. For the live bug registry start with
 | [lighting.md](lighting.md) | Intensity scale (0–65536), per-object light sources, `_obj_adjust_light` propagation, ambient ambient reset on map load, night penalty to combat, time-of-day transitions, scripting opcodes (`set_light_level`, `obj_set_light_level`), and render integration. Known gaps LD1–LD6 cover hidden-object lighting, OBJECT_LIGHTING flag, and unwired opcodes. |
 | [animation.md](animation.md) | FRM binary format, FID structure (type/ID/weapon/direction), animation ID enum, `reg_anim_begin/end` batch system, weapon anim codes, scripting animation opcodes, and palette cycling (`cycle.cc` 5 color groups at 4 speed tiers — not yet implemented in DH2). Gaps AN1–AN18. |
 | [alignment.md](alignment.md) | Screen-space alignment reference for every renderable category (floor tiles, walls/scenery, roofs, objects/critters, player) — CE anchor formulas vs DH2's `tileToScreen`/`objectRenderInfo`, the roof `−96` offset, the `uniformFrameWidth` vs trimmed `frameWidth` sheet-packing distinction, and the `8.4` lightmap-UV inverse. Also the full **lighting-alignment** trilogy, all rooted in `hexToScreen`'s per-column parity: §6 light-centring offset (RD17), §7 interpolation stripes / `hex-lerp` modes, §8 W-E wall occlusion bleed (LD11). |
+| [palette_colors.md](palette_colors.md) | The 256-colour palette and every place where DH2 takes a colour from it or hardcodes one. |
+| [extended_flags.md](extended_flags.md) | The walls' and scenery's `extendedFlags` orientation bits. |
+| [scroll_clamping.md](scroll_clamping.md) | Scroll borders and scroll-blocker walls, CE `tile.cc` vs DH2. |
+| [failed_animation_offset_attempts.md](failed_animation_offset_attempts.md) | Post-mortem of the attempts to fix the weapon-draw pixel drift (FA12). |
 
 ---
 
@@ -119,6 +128,20 @@ entry is one to three sentences. For the live bug registry start with
 | [save_load.md](save_load.md) | CE savegame format (slot structure, state serialized per system), DH2 localStorage save format, serialization of GVARs/LVARs/MVARs, and known gaps (no critter-state persistence, no timed-event save). |
 | [quest_system.md](quest_system.md) | GVAR-state-driven quest tracking, CE `pipboy.cc` quest display loop, how `quest.ini` maps GVAR thresholds to display text, and DH2 `questLog.ts` implementation. |
 | [endgame.md](endgame.md) | Victory slideshow (`endgame.cc`), death-ending weighted selection from `lut/enddeath.json`, "continue playing?" dialog, and DH2 `src/endgame.ts` implementation status. |
+| [browser_import_plan.md](browser_import_plan.md) | The browser import: a player's own game files converted in the browser. |
+
+---
+
+## Projects & Tooling
+
+| File | Summary |
+|------|---------|
+| [dh1_plan.md](dh1_plan.md) | DH1, Fallout 1 on the DH2 engine, and the 1997 demo: plan and status. |
+| [rp_fixes.md](rp_fixes.md) | The engine fixes the Restoration Project and the Unofficial Patch rely on, against CE and DH2. |
+| [action_recorder.md](action_recorder.md) | Action recorder, replays, save history and sizes, bug reports: user guide. |
+| [code_quality.md](code_quality.md) | Code quality plan and the release checklist. |
+| [cleanup_audit.md](cleanup_audit.md) | Codebase hygiene audit (2026-10-26). |
+| [ts-split-refactor.md](ts-split-refactor.md) | How files are split into subfolders and barrels. |
 
 ---
 

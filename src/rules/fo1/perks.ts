@@ -3,7 +3,7 @@
 // CE_PERK_REQS (src/rules/install.ts puts them in place). Names and descriptions are perk.msg 101 + id
 // and 201 + id (perk_init); the skilldex picture is FRM 72 + id (editor.cc). Fallout 1 has one
 // requirement, a skill level (perk_can_add): param mode 0, no second one, no GVAR. Generated from the
-// vendored source (raw/fallout1-ce) 2026-12-14. Node-safe.
+// CE source (raw/fallout1-ce) 2026-12-14. Node-safe.
 
 import type { CePerk } from '../../perks/cePerks.js'
 

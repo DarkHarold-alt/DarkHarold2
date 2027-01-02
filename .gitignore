@@ -67,5 +67,9 @@ maps/
 # Exported agent saves (agent/server.py)
 agent_saves/
 
+# fallout2-ce / fallout1-ce, fetched for comparing (npm run fetch-ce, raw/README.md)
+raw/*
+!raw/README.md
+
 # DH1: the pipeline's output from the user's Fallout 1 install (tools/setup.py --game dh1), game data
 games/

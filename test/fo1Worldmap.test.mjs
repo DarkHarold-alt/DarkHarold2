@@ -1,5 +1,5 @@
 // DH1's Fallout 1 world map rules and tables (src/worldmap/fo1/tables.ts, rules.ts). Expected values
-// come from fallout1-ce (the vendored raw/fallout1-ce/src/game/worldmap.cc and worldmap_walkmask.cc);
+// come from fallout1-ce (raw/fallout1-ce/src/game/worldmap.cc and worldmap_walkmask.cc);
 // each test names the function.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
