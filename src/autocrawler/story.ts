@@ -26,7 +26,7 @@ import { Config } from '../config.js'
 import * as GameTime from '../gametime.js'
 import { START_TICKS } from '../gametime.js'
 import { finishLoadingIfReady, setLastMidnightDay } from '../gameTick.js'
-import { setGameMovieSkipAll } from '../gameMovie.js'
+import { gameMovieIsPlaying, setGameMovieSkipAll } from '../gameMovie.js'
 import globalState from '../globalState.js'
 import { world } from '../state/world.js'
 import { uiState } from '../state/uiState.js'
@@ -651,16 +651,32 @@ async function loadMapQuietly(name: string): Promise<boolean> {
     if (!map) {
         return false
     }
-    if (map.name === name) {
-        resetLabels()
-        return true
-    }
     // the map's files first, as a map change in the game does (scripting.ts, Worldmap.ts): no
     // synchronous request per file — which the browser import's service worker would not answer
     await prefetchMap(name)
     pin(`load:${name}`)
-    map.loadMap(name)
+    if (map.name === name) {
+        // The map the page started on: it was loaded with the RNG seeded from the time of day (a
+        // merchant's stock) and its scripts ran for as many frames as passed since. Load it again
+        // from the map file, as a first visit; loadMap would bring back this copy of it.
+        delete world.dirtyMapCache[name]
+        delete (Scripting.getMapVars() ?? {})[name.toLowerCase()]
+        map.loadNewMap(name)
+    } else {
+        map.loadMap(name)
+    }
     return (await finishLoad(`loaded:${name}`)) && map.name === name
+}
+
+/** End a movie the start map plays (skipped as the player's key press does): it would put its
+ *  UI mode back in the middle of a later step. */
+async function endRunningMovie(): Promise<void> {
+    while (gameMovieIsPlaying()) {
+        if (document.getElementById('gameMovieScreen')) {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+        }
+        await new Promise<void>((r) => setTimeout(r, 20))
+    }
 }
 
 /** Wait for a map load to finish. Assets arrive on their own callbacks; the
@@ -761,6 +777,7 @@ export async function runStoryCrawler(options: StoryOptions = {}): Promise<Story
     // a script's play_gmovie ends at once: a real movie's fade timer, video events and
     // uiMode switches would land in later steps at times that vary from run to run
     setGameMovieSkipAll(true)
+    await endRunningMovie()
     // every map starts from the state the crawl started with (GVARs, MVARs, XP, HP,
     // the inventory and its caps, no timed events), so one map's difference (or noise) does not
     // carry into all the later ones
@@ -825,8 +842,8 @@ export async function runStoryCrawler(options: StoryOptions = {}): Promise<Story
             }
             const result: StoryMapResult = { map: mapName, backend, npcs: npcs.length, steps, loadRng, trace }
             // v2: message log + barter in the lines; v3: a purchase in each barter; v4: removed
-            // objects leave the map after each step; +o / +t: the object / time pass ran
-            const key = `v4${opts.objects ? '+o' : ''}${opts.time ? '+t' : ''}/${opts.maxPathsPerNpc}/${opts.maxDepth}/${mapName}`
+            // objects leave the map after each step; v5: the start map is loaded again; +o / +t: the object / time pass ran
+            const key = `v5${opts.objects ? '+o' : ''}${opts.time ? '+t' : ''}/${opts.maxPathsPerNpc}/${opts.maxDepth}/${mapName}`
             const previous = await dbGet(`${backend}:${key}`)
             if (previous) {
                 result.repeatDiff = firstDifference(trace, previous)
