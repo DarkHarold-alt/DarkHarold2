@@ -18,9 +18,9 @@ are on the linked pages.
 
 - **fallout2-ce** — Alexander Batalov (alexbatalov) and contributors, among them JanSimek, roginvs,
   k3tamina, wipe2238, sonilyan, phobos2077 (<https://github.com/alexbatalov/fallout2-ce>, Sustainable Use License). The
-  authoritative reimplementation every DH2 system is checked against (`raw/fallout2-ce/`).
+  authoritative reimplementation every DH2 system is checked against (sources: `raw/README.md`).
 - **fallout1-ce** — Alexander Batalov and contributors (<https://github.com/alexbatalov/fallout1-ce>, Sustainable Use License). The same for
-  Fallout 1 (`raw/fallout1-ce/`).
+  Fallout 1 (sources: `raw/README.md`).
 - **jsFO** — ajxs and contributors (<https://github.com/ajxs/jsFO>, Apache License 2.0). The other Fallout 2 engine in
   the browser: an inspiration for this project and its reference for browser-side patterns.
 

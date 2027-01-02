@@ -53,12 +53,13 @@ DarkHarold2/
 ├── ui.css           All UI/HUD styling
 ├── tsconfig.json    TypeScript config (target: ES2021, outDir: js/, strict; source maps)
 ├── package.json     npm devDeps only: typescript 6, eslint 10 + typescript-eslint (eslint.config.mjs), prettier, playwright; scripts build / lint:ratchet / format / test / parity / smoke / storycrawl / autocheck / questcheck / skillcheck / scriptlint / exitcheck / combatcheck / perkcheck / itemcheck / worldcheck / partycheck / bartercheck / travelcheck / restcheck / aicheck / carcheck / carcheck / endcheck / karmacheck / reactcheck / pathcheck / invcheck / lightcheck / statuscheck / critcheck / burstcheck / spatialcheck / pipcheck / hotkeycheck / explcheck / agecheck / xpcheck / seqcheck / logcheck / deathcheck / perccheck / apcheck / sightcheck / savecheck / invopcheck / protocheck / mapfilecheck / portalcheck / turncheck / stealcheck / queuecheck / fidcheck / proccheck / elevatorcheck / flagcheck / animcheck / combatanimcheck / healcheck / reloadcheck / trapcheck / sneakcheck / doorcheck / drugcheck / radcheck / charcheck / statecheck / sfallcheck
-├── test/            Unit tests (node --test on js/, npm test): formula code vs fallout2-ce; support/ce.mjs reads the vendored CE sources
+├── test/            Unit tests (node --test on js/, npm test): formula code vs fallout2-ce; support/ce.mjs reads the CE sources in raw/
+├── raw/             fallout2-ce / fallout1-ce for comparing, git-ignored: npm run fetch-ce (tools/fetchCe.mjs, raw/README.md)
 ├── .github/workflows/ci.yml  CI on push / PR: tsc, ESLint ratchet (tools/eslintBaseline.json), npm test
 ├── Pipfile          Python deps for asset pipeline
 ├── CLAUDE.md        Claude Code project instructions
-├── ROADMAP.md       Phased roadmap to 95% completion
-├── docs/            README images (screenshot.png); the old planning .docx files are text in wiki/planning_archive.md
+├── ROADMAP.md       Phased roadmap
+├── docs/            README images
 ├── tools/luadiff.html  VM-vs-Lua script test page (src/lua/luaDiff.ts); tools/parity.mjs runs it headless (npm run parity; --game dh1, --scripts)
 ├── tools/dh1check.mjs  DH1's game checks: parity, smoke, storycrawl with --game dh1 (npm run dh1check, part of npm run checks)
 └── tools/eslintRatchet.mjs  ESLint count check against tools/eslintBaseline.json (npm run lint:ratchet, CI)

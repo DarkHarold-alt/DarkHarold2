@@ -1,5 +1,5 @@
 // DH1's Fallout 1 Pip-Boy tables, water clock and "Tell me about" (src/fo1/pipboy.ts, src/fo1/tellMeAbout.ts).
-// Expected values come from fallout1-ce (the vendored raw/fallout1-ce/src/game/), each test names the
+// Expected values come from fallout1-ce (raw/fallout1-ce/src/game/), each test names the
 // file and function.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

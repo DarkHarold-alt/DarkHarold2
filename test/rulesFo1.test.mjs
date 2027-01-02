@@ -1,5 +1,5 @@
 // DH1's Fallout 1 rules (src/rules/, wiki/dh1_plan.md Phase 3, wiki/fallout1.md). Expected values come
-// from fallout1-ce (the vendored raw/fallout1-ce/src/game/), each test names the file and function.
+// from fallout1-ce (raw/fallout1-ce/src/game/), each test names the file and function.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setGame } from '../js/gameProfile.js'

@@ -9,7 +9,7 @@ The code is under two licenses, depending on where it comes from:
 | Part | License |
 |---|---|
 | Code from [DarkFO](https://github.com/darkf/darkfo) (Copyright darkf and contributors), and DarkHarold2's own code | Apache License 2.0, [`LICENSE.txt`](LICENSE.txt) |
-| Code, tables and data ported or derived from [fallout2-ce](https://github.com/alexbatalov/fallout2-ce) and [fallout1-ce](https://github.com/alexbatalov/fallout1-ce) (Alexander Batalov and contributors), and the copies of their sources in `raw/fallout2-ce/` and `raw/fallout1-ce/` | Sustainable Use License 1.0, [`LICENSE-CE.md`](LICENSE-CE.md) |
+| Code, tables and data ported or derived from [fallout2-ce](https://github.com/alexbatalov/fallout2-ce) and [fallout1-ce](https://github.com/alexbatalov/fallout1-ce) (Alexander Batalov and contributors) | Sustainable Use License 1.0, [`LICENSE-CE.md`](LICENSE-CE.md) |
 | Libraries in `lib/` | their own licenses, kept next to them |
 
 **How to tell them apart:** the ported parts name the CE file or function they follow in their comments (for example

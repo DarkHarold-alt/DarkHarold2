@@ -1,5 +1,5 @@
-// Helpers for tests that take their expected values from the fallout2-ce sources vendored under
-// raw/fallout2-ce/src (wiki/code_quality.md Q2: expected values come from CE, never from running
+// Helpers for tests that take their expected values from the fallout2-ce sources in
+// raw/fallout2-ce/src (npm run fetch-ce; wiki/code_quality.md Q2: expected values come from CE, never from running
 // the DH2 code).
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

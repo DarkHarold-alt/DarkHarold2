@@ -1,5 +1,5 @@
 // Fallout 1's world map tables (DH1, src/worldmap/fo1/): fallout1-ce worldmap.cc and
-// worldmap_walkmask.cc, generated from the vendored source (raw/fallout1-ce) 2026-12-14 � the exe
+// worldmap_walkmask.cc, generated from the CE source (raw/fallout1-ce) 2026-12-14 � the exe
 // compiles them in (Fallout 1 has no worldmap.txt / city.txt). Node-safe: no imports.
 
 /** worldmap.h City: 12 towns, then the special town-map slots 12..14 */

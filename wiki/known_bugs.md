@@ -6,7 +6,7 @@
 > Update this file when: closing a bug, adding a stub, or after any sprint
 > that touches scripting, combat, or worldmap.
 
-Sources: `CODEBASE.md` Known Gaps, `TODO.md`, `wiki/CROSS_CHECK_NOTES.md`,
+Sources: `CODEBASE.md` Known Gaps, `TODO.md`,
 grep of `stub()` / `console.warn` / TODO in `src/`.
 
 ---
