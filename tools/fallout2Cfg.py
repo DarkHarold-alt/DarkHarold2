@@ -174,9 +174,20 @@ record_actions=1
 ; ce = CE: red / green by team for critters in the line of fire, a dim outline for those
 ; out of sight within Perception x 5 hexes, none farther
 combat_outline=dh2
-; with combat_outline=dh2: 1 = outlined critters show through walls and roofs as a tinted
-; silhouette in their outline colour (DH2), 0 = only the outline border shows through, as in CE
+; 1 = outlined critters show through walls and roofs as a tinted silhouette in their outline
+; colour (DH2), 0 = only the outline border shows through, as in CE
 outline_through_walls=1
+; the outlines' colours: red, orange, yellow, green, cyan, blue, purple, white; for enemies and
+; allies also ce = CE's own (CE has no outline for neutrals)
+outline_enemy=red
+outline_neutral=blue
+outline_ally=green
+; how strongly the colour covers the sprite, in percent (CE: 0, only the outline)
+outline_fill=35
+; how solid the outline itself is, in percent (CE: 100)
+outline_border=50
+; 1 = the outline flickers like fire, as in CE, 0 = one steady colour
+outline_shimmer=1
 ; save / load slots: dh2 = any number, always a free one, DELETE removes a save, NEW starts a new one;
 ; ce = CE's ten slots and no deleting (with more saves, only the first ten are listed)
 save_slots=dh2
@@ -243,6 +254,8 @@ drag_preferences=1
 debug_overlay=0
 ; fps counter
 fps_overlay=1
+; 1 = the Settings and Fullscreen buttons at the top right (DH2), 0 = none (F2 and F5 still work)
+screen_buttons=1
 ; 1 = the spatial triggers' script names on the map (debug aid); 0 = off
 show_spatials=0
 ; pixels from the screen edge at which the map scrolls (CE: the edge itself)
@@ -302,7 +315,7 @@ volume_down=f2
 volume_up=f3
 ; save game
 save=f4
-; load game
+; load game (with load=f5 on Shift+F5, as F5 is DH2's fullscreen key; also Ctrl+L)
 load=f5
 ; quick save
 quick_save=f6

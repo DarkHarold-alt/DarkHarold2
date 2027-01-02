@@ -14,9 +14,10 @@ globalThis.localStorage = {
 const { DH2_SETTINGS, SETTING_GROUPS, nextChoice, presetValues } = await import('../js/uiOptions/dh2SettingsTable.js')
 const { CE_PROFILE } = await import('../js/uiOptions/ceProfile.js')
 const { applyDh2 } = await import('../js/uiOptions/fallout2Cfg.js')
-const { loadDh2Settings, changeDh2Settings, resetDh2Settings } = await import('../js/uiOptions/dh2Settings.js')
+const { loadDh2Settings, changeDh2Settings, exportDh2Settings, importDh2Settings, resetDh2Settings } = await import('../js/uiOptions/dh2Settings.js')
 const { addSettingsChangedListener } = await import('../js/actionLog.js')
-const { applyKeysSection, isSettingsKey, resetGameKeys, translateGameKey } = await import('../js/keyBindings.js')
+const { applyKeysSection, isFullscreenKey, isSettingsKey, resetGameKeys, translateGameKey } = await import('../js/keyBindings.js')
+const { outlineLook, outlineCss } = await import('../js/outlineColors.js')
 const { setGame } = await import('../js/gameProfile.js')
 
 const get = (key) => DH2_SETTINGS.find((s) => s.key === key).get()
@@ -130,4 +131,65 @@ test('F2 opens the menu, Shift+F2 stays volume down; [keys] dh2_settings= moves 
 test('another action put on F2 keeps it', () => {
     applyKeysSection({ volume_down: 'f9', inventory: 'f2' })
     assert.equal(press('F2'), false)
+})
+
+test("F5 is fullscreen, CE's load game stays on Shift+F5 (game.cc gameHandleKey KEY_F5); [keys] dh2_fullscreen= moves it", () => {
+    const full = (key, mods = {}) =>
+        isFullscreenKey({ key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...mods })
+    assert.equal(full('F5'), true)
+    assert.equal(full('F5', { shiftKey: true }), false)
+    assert.equal(full('F5', { ctrlKey: true }), false)
+    assert.equal(translateGameKey('F5'), 'F5')
+    applyKeysSection({ load: 'f5' }) // the template's own line
+    assert.equal(full('F5'), true)
+    applyKeysSection({ dh2_settings: 'f5' }) // the settings menu put on it
+    assert.equal(full('F5'), false)
+    assert.equal(press('F5'), true)
+    resetGameKeys()
+    applyKeysSection({ dh2_fullscreen: 'f9' })
+    assert.equal(full('F9'), true)
+    assert.equal(full('F5'), false)
+    assert.equal(press('F2'), true)
+})
+
+// CE object.cc objectDrawOutline: OUTLINE_TYPE_HOSTILE colour 243 / v43 5, OUTLINE_TYPE_FRIENDLY 229 / 4,
+// OUTLINE_TYPE_ITEM v44 0 (flat), OUTLINE_TYPE_32 one colour
+test("outline colours: CE's palette bands, DH2's own shades, flat without shimmer", () => {
+    applyDh2({ outline_enemy: 'ce', outline_ally: 'ce' })
+    assert.deepEqual([outlineLook('red').palette, outlineLook('red').bands], [243, 5])
+    assert.deepEqual([outlineLook('green').palette, outlineLook('green').bands], [229, 4])
+    assert.equal(outlineLook('yellow').bands, 0)
+    assert.equal(outlineLook('unseen').bands, 0)
+    applyDh2({ outline_enemy: 'purple', outline_neutral: 'ce', outline_ally: 'nocolour' }) // the last two: ignored
+    assert.deepEqual([outlineLook('red').palette, outlineLook('red').bands], [0, 5])
+    assert.equal(get('outline_neutral'), 'blue')
+    assert.equal(get('outline_ally'), 'ce')
+    applyDh2({ outline_shimmer: '0' })
+    assert.equal(outlineLook('red').bands, 0)
+    assert.equal(outlineLook('green').bands, 0)
+    assert.equal(outlineCss('red'), '#ff0000')
+})
+
+test('export and import: every setting comes back, and is stored', () => {
+    changeDh2Settings(presetValues('ce'))
+    changeDh2Settings({ outline_enemy: 'purple', light_dim: '7' }) // 7: from fallout2.cfg, no choice of the menu
+    const want = Object.fromEntries(DH2_SETTINGS.map((s) => [s.key, s.get()]))
+    const file = exportDh2Settings()
+    resetDh2Settings()
+    assert.equal(get('outline_enemy'), 'red')
+    assert.deepEqual(importDh2Settings(file), { taken: DH2_SETTINGS.length, bad: [] })
+    for (const s of DH2_SETTINGS) assert.equal(s.get(), want[s.key], s.key)
+    assert.deepEqual(JSON.parse(storage.get('dh2_settings')), want)
+})
+
+test('import: only what the file has, wrong values and foreign keys are left out, profile=ce counts', () => {
+    const r = importDh2Settings('[sound]\nmusic=0\n[dh2]\nmouse_mode=CE ; clicks\ntalk_mode=x\nscript_backend=vm\n')
+    assert.deepEqual(r, { taken: 1, bad: ['talk_mode=x'] })
+    assert.deepEqual(JSON.parse(storage.get('dh2_settings')), { mouse_mode: 'ce' })
+    resetDh2Settings()
+    assert.deepEqual(importDh2Settings('not a settings file'), { taken: 0, bad: [] })
+    assert.equal(storage.has('dh2_settings'), false)
+    importDh2Settings('[dh2]\nprofile=ce\nmouse_wheel=zoom')
+    assert.equal(get('save_slots'), 'ce')
+    assert.equal(get('mouse_wheel'), 'zoom')
 })

@@ -352,8 +352,10 @@ The 1997 Fallout demo (Scrapheap, one map) as a game of its own: `play.html#game
   as ifs), so `tools/int2lua.py SAY_TRANSLATED` writes them as `gsay_start` / `gsay_reply` / `gsay_option` /
   `gsay_message` / `gsay_end`. `sayOption("", proc)` (after each reply: the dumb dude's way on) becomes an
   option of message list -1, as CE `game_dialog.cc gameDialogRenderOptions` draws one: "Go on" (proto.msg
-  655) when first and INT < 4, else a blank line (`dialogue.ts addBlankOption`).
-- `DEMO_INTRINSICS`: the demo's compiler knew `critter_damage` with two arguments (democomp.int).
+  655) when first and INT < 4, else a blank line (`dialogue.ts addBlankOption`). The VM does the same
+  (`vmBridge.ts F1_BRIDGE_OPS`, 2026-12-28): a browser import has only the `.int` files, and until then its
+  dialogue windows had no text.
+- `DEMO_INTRINSICS`: the demo's compiler knew `critter_damage` with two arguments (democomp.int); in the VM `DEMO_BRIDGE_OPS`.
 - Checked (2026-12-19, `games/dh1` moved away): the build from `Falldemo.dat` alone reads every proto, the map
   and all 23 scripts (Lua); in the browser the main menu, the character selector with the demo's premade, the
   map, a dialogue (Lex, four nodes) and a fight (a hit, the turns, the end of combat) work. With `games/dh1`

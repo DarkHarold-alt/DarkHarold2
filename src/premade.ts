@@ -23,10 +23,12 @@ import { getFileBinarySync, getFileText } from './util.js'
 import { game, isDh1 } from './gameProfile.js'
 
 // CE character_selector.cc:97 — file stem and face FRM (intrface.lst index).
-export const PREMADE_CHARACTERS: ReadonlyArray<{ file: string; face: string }> = [
-    { file: 'premade/combat', face: 'art/intrface/combat.png' }, // Narg, FID 201
-    { file: 'premade/stealth', face: 'art/intrface/stealth.png' }, // Mingan, FID 202
-    { file: 'premade/diplomat', face: 'art/intrface/diplomat.png' }, // Chitsa, FID 203
+// `vid`: the line Fallout 1 writes under the portrait (fallout1-ce select.cc premade_characters);
+// Fallout 2 has none.
+export const PREMADE_CHARACTERS: ReadonlyArray<{ file: string; face: string; vid: string }> = [
+    { file: 'premade/combat', face: 'art/intrface/combat.png', vid: 'VID 208-197-88-125' }, // Narg, FID 201
+    { file: 'premade/stealth', face: 'art/intrface/stealth.png', vid: 'VID 208-206-49-229' }, // Mingan, FID 202
+    { file: 'premade/diplomat', face: 'art/intrface/diplomat.png', vid: 'VID 208-206-49-227' }, // Chitsa, FID 203
 ]
 
 const SAVEABLE_STAT_COUNT = 35 // stat_defs.h

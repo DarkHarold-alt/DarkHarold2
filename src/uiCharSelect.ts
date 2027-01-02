@@ -30,14 +30,20 @@ import { font1 } from './uiFont.js'
 import { UIMode } from './uiMode.js'
 import { getMessage } from './util.js'
 import { assetUrl } from './modAssets.js'
+import { isDh1 } from './gameProfile.js'
 
 const W = 640
 const H = 480
 const COLOR = '#3cf800' // _colorTable[992] → color.pal entry 215
 const NAME_MID_X = 318
-const PRIMARY_STAT_MID_X = 362
-const SECONDARY_STAT_MID_X = 379
-const BIO_X = 438
+// Fallout 1's columns are 14 to 18 pixels further left (fallout1-ce select.cc CS_WINDOW_*_X)
+const PRIMARY_STAT_MID_X = isDh1() ? 348 : 362
+const SECONDARY_STAT_MID_X = isDh1() ? 365 : 379
+const BIO_X = isDh1() ? 420 : 438
+// Fallout 1's portrait: centred on x 150, its feet at y 240, the VID line at y 252
+const F1_FACE_MID_X = 150
+const F1_FACE_BOTTOM = 240
+const F1_VID_Y = 252
 
 let overlay: HTMLElement | null = null
 let canvas: HTMLCanvasElement | null = null
@@ -237,8 +243,16 @@ function drawPage(face: HTMLImageElement | null): void {
     const ctx = canvas.getContext('2d')!
     ctx.clearRect(0, 0, W, H)
     // Face — characterSelectorWindowRenderFace, blitted at (27, 23).
-    if (face) {
+    if (face && !isDh1()) {
         ctx.drawImage(face, 27, 23)
+    } else if (face) {
+        // Fallout 1: a small portrait (212x187), every second row left out like a monitor's
+        // scan lines (fallout1-ce select.cc select_display_portrait)
+        const { naturalWidth: w, naturalHeight: h } = face
+        const x = F1_FACE_MID_X - Math.trunc(w / 2)
+        for (let row = 0; row < h; row += 2) {
+            ctx.drawImage(face, 0, row, w, 1, x, F1_FACE_BOTTOM - h + row, w, 1)
+        }
     }
     const player = world.player!
     const lineH = font1.renderCanvas('Ag', COLOR).height
@@ -250,6 +264,10 @@ function drawPage(face: HTMLImageElement | null): void {
         const c = font1.renderCanvas(s, COLOR)
         const dx = align === 'right' ? x - c.width : align === 'center' ? x - Math.trunc(c.width / 2) : x
         ctx.drawImage(c, dx, y)
+    }
+
+    if (face && isDh1()) {
+        text(PREMADE_CHARACTERS[current].vid, F1_FACE_MID_X, F1_VID_Y, 'center')
     }
 
     // characterSelectorWindowRenderStats

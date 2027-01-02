@@ -110,6 +110,10 @@ export async function elevatorTry(map: string, cases: ElevatorCase[]): Promise<E
                     await sleep(100)
                 }
                 await sleep(50)
+                // another map: its file is fetched first (map/prefetch.ts whenMapFetched), then loadMapByID
+                for (let t = 0; t < 200 && desc && desc.mapID !== gMap.mapID && transition === null; t++) {
+                    await sleep(50)
+                }
                 out.push({
                     case: i,
                     mapID: gMap.mapID,

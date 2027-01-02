@@ -175,7 +175,8 @@ Cases are case-insensitive (CE handles both `KEY_UPPERCASE_X` and `KEY_LOWERCASE
 | `F2` | the DH2 settings menu (DH2 addition, wiki/settings.md §4.3); movable with `[keys] dh2_settings=` | — |
 | `Shift+F2` / `F3` | master volume −/+ 2047 of 32767 (CE: `F2` / `F3`) | `gameSoundSetMasterVolume` |
 | `F4` / `Ctrl+S` | save window | `lsgSaveGame(1)` |
-| `F5` / `Ctrl+L` | load window | `lsgLoadGame` |
+| `F5` | fullscreen on / off, in every window (DH2 addition, `src/screenButtons.ts`); movable with `[keys] dh2_fullscreen=` | — |
+| `Shift+F5` / `Ctrl+L` | load window (CE: `F5` / `Ctrl+L`) | `lsgLoadGame` |
 | `F6` / `F7` | quick save / load: the first time the window picks the slot, then straight into it (misc.msg 5 / 4) | `LOAD_SAVE_MODE_QUICK`, `_quick_done` |
 | `Ctrl+P` | pause window (charwin, PAUSED / DONE; +/- still work) | `showPause` |
 | `Ctrl+V` | version lines | `versionGetVersion` |
@@ -189,6 +190,7 @@ Cases are case-insensitive (CE handles both `KEY_UPPERCASE_X` and `KEY_LOWERCASE
 ## 5. Remaining differences
 
 - **F2** opens the DH2 settings menu; CE's volume down is on `Shift+F2` (2026-12-26).
+- **F5** switches fullscreen; CE's load game is on `Shift+F5` (and `Ctrl+L` as in CE) (2026-12-28).
 - **Mouse wheel** zooms (DH2 feature) instead of scrolling the map as CE `gameHandleKey(-1)`; the arrows scroll.
 - **Pause window** text is drawn in the browser font, not font 103/104.
 - **Space** doubles as the DH2 item-highlight key outside combat (CE has none there).
